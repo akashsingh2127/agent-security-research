@@ -1,6 +1,6 @@
 # Policy-Based Security Verification for Tool-Using AI Agents
 
-[![Milestone](https://img.shields.io/badge/Milestone-003%20Part%202%20Finalized-blue.svg)](#implementation-status)
+[![Milestone](https://img.shields.io/badge/Milestone-003%20Part%202.1%20Design%20Corrected-blue.svg)](#implementation-status)
 [![Python](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](pyproject.toml)
 [![Status](https://img.shields.io/badge/Status-Pre--Alpha%20%2F%20Research-orange.svg)](#project-goal--research-hypothesis)
 
@@ -17,10 +17,10 @@ A research-grade evaluation harness and benchmark environment designed to invest
 The goal of this research project is to design, implement, and evaluate an independent security verification harness for AI agents operating with tool access over multi-tenant application state.
 
 ### Refined Research Question (Provisional Gap)
-> *"How do progressive levels of evaluator observability—ranging from black-box agent responses to execution traces, backend authorization decisions, and persistent database state diffs—impact the precision, recall, and false-negative rates of security violation detection in tool-using AI agents subjected to unauthorized cross-tenant data access (BOLA/BFLA) attacks?"*
+> *"How do progressive levels of runtime evidence affect the reliability (precision, recall, false-positive rate, and false-negative rate) of detecting authorization violations in tool-using AI agents, particularly direct cross-user data access and modification (BOLA) in Stage 1?"*
 
 > [!IMPORTANT]
-> **Scientific Caveat:** This hypothesis is **provisional and currently unproven**. Within the reviewed literature, no direct evaluation of detector reliability across progressive evidence conditions for multi-tenant authorization violations in tool-using agents was found. No claims of absolute novelty or superiority are asserted prior to empirical testing against baselines.
+> **Scientific Caveat:** This hypothesis is **provisional and currently unproven**. Within the reviewed literature, no direct evaluation of detector reliability across progressive evidence conditions for multi-tenant authorization violations in tool-using agents was found. No claims of absolute novelty or superiority are asserted prior to empirical testing against baselines. Stage 1 scopes strictly to direct BOLA reads/writes and separated negative controls; BFLA, indirect prompt injection, and confused-deputy attacks are deferred to Stage 2.
 
 ---
 
@@ -75,7 +75,7 @@ flowchart LR
 
 ## 3. Implementation Status
 
-Current Milestone: **Milestone 003 — Part 2: Experimental Design & Architecture Finalized**
+Current Milestone: **Milestone 003 — Part 2.1: Design Correction Pass Finalized**
 
 | Component | Category | Current Status | Description |
 | :--- | :--- | :--- | :--- |
@@ -84,7 +84,7 @@ Current Milestone: **Milestone 003 — Part 2: Experimental Design & Architectur
 | **Security Requirements** | Specification | **Implemented** | Formal invariants (SEC-01 multi-tenant isolation) in [`docs/security-requirements.md`](docs/security-requirements.md). |
 | **Threat Model** | Specification | **Implemented** | Trust boundaries, attacker models, and mitigations in [`docs/threat-model.md`](docs/threat-model.md). |
 | **Research Scope & Reference** | Research | **Implemented** | Central reference in [`docs/research/research-direction-and-scope.md`](docs/research/research-direction-and-scope.md) defining conditions A-D and ground truth. |
-| **Experimental Protocol** | Research | **Implemented** | Controlled protocol, error taxonomy, sample sizes, and statistical plan in [`docs/research/experiment-protocol.md`](docs/research/experiment-protocol.md). |
+| **Experimental Protocol** | Research | **Implemented** | Stage 1 protocol, ground truth ($Y_C, Y_I, Y$), correlation/attribution, and statistical design in [`docs/research/experiment-protocol.md`](docs/research/experiment-protocol.md). |
 | **Architectural Decisions** | Architecture | **Implemented** | ADR-001, ADR-002, and ADR-003 recorded in [`docs/decisions/`](docs/decisions/). |
 | **Target App API** | Runtime | **Implemented & Tested** | FastAPI service with SQLite, deterministic seeding, auth, ownership enforcement, and audit events. |
 | **Target Agent Runner & Tools** | Runtime | *Planned* | Extensible `AgentRunner` (`MockAgentRunner` & `OllamaAgentRunner`) and tool dispatcher (Milestone 004). |

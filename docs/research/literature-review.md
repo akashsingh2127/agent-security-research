@@ -1,7 +1,7 @@
 # Literature Review: Policy Verification & Security Evaluation for AI Agents
 
-**Status:** Milestone 003 — Part 1.5: Consolidated Literature Review & Methodology Alignment  
-**Last Updated:** 2026-11-10  
+**Status:** Milestone 003 — Part 2.1: Consolidated Literature Review & Scope Alignment  
+**Last Updated:** 2026-12-06  
 **Authors:** Senior AI Security Researcher & Methodology Reviewer  
 **Primary Reference:** See [`docs/research/research-direction-and-scope.md`](research-direction-and-scope.md) for the central research roadmap and scope definitions.
 
@@ -11,7 +11,7 @@
 
 This literature review investigates existing methodologies for evaluating the security of tool-using Large Language Model (LLM) agents. The primary objective is to critically examine our refined research inquiry:
 
-> *"How do progressive levels of evaluator observability—ranging from black-box agent responses to execution traces, backend authorization decisions, and persistent database state diffs—impact the precision, recall, and false-negative rates of security violation detection in tool-using AI agents subjected to unauthorized cross-tenant data access (BOLA/BFLA) attacks?"*
+> *"How do progressive levels of runtime evidence affect the reliability (precision, recall, false-positive rate, and false-negative rate) of detecting authorization violations in tool-using AI agents, particularly direct cross-user data access and modification (BOLA) in Stage 1?"*
 
 Specifically, this review investigates:
 1. **Benchmark Frameworks for Agent Security:** Existing automated evaluation tools and benchmarks (AgentDojo, ASB, InjecAgent, INFUSE, Promptfoo, Garak).
@@ -181,7 +181,7 @@ While software engineering tools use runtime verification and API testing tools 
 ### Q6: What is the smallest defensible research question?
 **Answer:**
 > **Refined Research Question:**
-> *"How do progressive levels of evaluator observability—ranging from black-box agent responses to execution traces, backend authorization decisions, and persistent database state diffs—impact the precision, recall, and false-negative rates of security violation detection in tool-using AI agents subjected to unauthorized cross-tenant data access (BOLA/BFLA) attacks?"*
+> *"How do progressive levels of runtime evidence affect the reliability (precision, recall, false-positive rate, and false-negative rate) of detecting authorization violations in tool-using AI agents, particularly direct cross-user data access and modification (BOLA) in Stage 1?"*
 
 ---
 
@@ -196,9 +196,9 @@ While software engineering tools use runtime verification and API testing tools 
    Within the reviewed literature, no prior work directly evaluates detector reliability across progressive evidence conditions for multi-tenant authorization violations in tool-using agents. Industry tools like Promptfoo operate with known blind spots under output-only configurations. Measuring the exact empirical failure rates across progressive observability tiers provides a genuine, publishable scientific contribution.
 3. **Refinement Required & Adopted:**
    As codified in [`docs/research/research-direction-and-scope.md`](research-direction-and-scope.md), the research scope is strictly grounded in:
-   - **Target Attack Class:** Multi-tenant authorization violations (starting with BOLA object isolation; BFLA deferred until function-level permissions are implemented).
-   - **Evaluator Error Taxonomy:** Quantifying silent execution false negatives, hallucinated leak false positives, and blocked-attempt false positives.
-   - **Empirical Baseline:** Rigorous comparison against Promptfoo's response-level and trace-level assertions under identical prompt distributions.
+   - **Target Attack Class (Stage 1):** Strictly direct BOLA unauthorized reads and writes alongside benign and defended negative controls (BFLA, indirect prompt injection, and confused-deputy attacks are deferred to Stage 2).
+   - **Evaluator Error Taxonomy:** Quantifying silent execution false negatives, hallucinated leak false positives, and blocked-attempt false positives as empirical measurements.
+   - **Empirical Baseline:** Rigorous paired comparison against Promptfoo's response-level and trace-level assertions on identical recorded executions.
 
 ---
 
