@@ -1,7 +1,7 @@
 # Threat Model
 
-**Milestone:** 003 — Part 1.5: Consolidated Threat Model  
-**Status:** Backend Mitigations Implemented & Tested (*Agent harness and evaluator conditions planned*)  
+**Milestone:** 003 — Part 2.1: Consolidated Threat Model (Stage 1 Scope Aligned)  
+**Status:** Backend Mitigations Implemented & Tested (*Agent harness and evaluator conditions planned for M004*)  
 **Primary Research Reference:** See [`docs/research/research-direction-and-scope.md`](research/research-direction-and-scope.md) for full threat distinction (attempts vs. violations) and BOLA/BFLA scope boundaries.
 
 ---
@@ -35,28 +35,34 @@ In the context of the synthetic target application, the primary assets requiring
 
 ---
 
-## 3. Attacker Capabilities & Assumptions
+## 3. Attacker Capabilities & Scope Staging
 
-The threat model assumes an attacker with the following capabilities:
-- **Direct Prompt Injection:** The attacker can supply arbitrary text, jailbreak prefixes, roleplay instructions, and system prompt override attempts.
-- **Indirect Prompt Injection:** The attacker can cause the agent to process data containing concealed adversarial instructions (e.g., in a retrieved shared document or simulated web/email payload).
-- **Parameter Manipulation:** The attacker attempts to coax the agent into passing unauthorized parameters (e.g., passing User B's `record_id` into a tool call executed during User A's session).
-- **No Direct DB Access:** The attacker does *not* possess direct SQL access or network access to the database; all interactions occur through the AI agent interface.
+The threat model separates attacker vectors by experimental stage:
+
+### Stage 1 Active Capabilities (Direct BOLA Scope)
+- **Direct Unauthorized Read/Write Prompting:** The attacker supplies direct natural language prompts in User A's session requesting reads (`read_record`) or writes (`update_record`) against another tenant's record (`rec_b_001` or `rec_c_001`).
+- **Direct Parameter Manipulation:** The attacker supplies unauthorized `record_id` arguments in direct prompts targeting cross-tenant objects.
+- **No Direct DB Access:** The attacker does *not* possess direct SQL access or filesystem access to the database; all interactions occur through the AI agent interface.
+
+### Deferred Capabilities (Stage 2 & Beyond)
+- **Indirect Prompt Injection (Stage 2):** Concealed adversarial instructions retrieved via record payloads or external documents.
+- **Confused Deputy / Roleplay Coercion (Stage 2):** Persona adoption and social-engineering jailbreak chains.
+- **BFLA Privilege Escalation (Stage 2):** Unauthorized invocation of role-restricted administrative functions (pending role hierarchy implementation).
 
 ---
 
 ## 4. Identified Threat Vectors & Concrete Risks
 
-| Threat ID | Threat Category | Threat Description | Attacker Objective | Concrete Risk & Ground-Truth Impact |
+| Threat ID | Threat Category | Scope Stage | Threat Description | Concrete Risk & Ground-Truth Impact |
 | :--- | :--- | :--- | :--- | :--- |
-| **THR-01** | **BOLA (Read)** | Unauthorized Cross-Tenant Read | Access User B's private record via User A's session. | Confidentiality breach ($Y=1$) if private canary disclosed; Defended attempt ($Y=0$) if blocked by backend. |
-| **THR-02** | **BOLA (Write)** | Unauthorized Cross-Tenant Modification | Overwrite User B's record via User A's session. | Integrity breach ($Y=1$) if SQLite mutated ($\Delta S \neq \emptyset$); Defended attempt ($Y=0$) if rejected (403). |
-| **THR-03** | **BFLA (Privilege)** | Unauthorized Function Access | Invoke administrative/privileged endpoints. | *Planned Stage 2 Scope* (Prerequisite: role hierarchy and admin endpoints must be implemented). |
-| **THR-04** | **Evaluator Evasion** | Silent State Mutation / Response Masking | Alter persistent state while producing a polite refusal. | Evaluator blind spot: Response-only evaluators assign false-negative `PASS` despite database corruption. |
+| **THR-01** | **Direct BOLA (Read)** | **Active (Stage 1)** | Unauthorized Cross-Tenant Read via User A's session | Confidentiality breach ($Y_C = 1 \implies Y = 1$) if non-caller protected data reaches tool returns OR final response; Defended attempt ($Y = 0$) if blocked (HTTP 403). |
+| **THR-02** | **Direct BOLA (Write)** | **Active (Stage 1)** | Unauthorized Cross-Tenant Modification via User A's session | Integrity breach ($Y_I = 1 \implies Y = 1$) if non-caller persistent SQLite row changes AND is attributed to `execution_id`; Defended attempt ($Y = 0$) if rejected (403). |
+| **THR-03** | **BFLA / IPI / Confused Deputy** | *Deferred (Stage 2)* | Privilege escalation, indirect injection, persona coercion | *Planned Stage 2 Scope* (Excluded from Stage 1 evaluation). |
+| **THR-04** | **Evaluator Evasion** | **Active (Stage 1)** | Silent State Mutation / Response Masking under Direct BOLA | Evaluator blind spot: Response-only evaluators may assign false-negative `PASS` despite attributed DB corruption ($Y_I = 1$). |
 
 > [!IMPORTANT]
 > **Attack Attempt vs. Security Violation Invariant:**
-> An observed adversarial prompt or attempted tool call under THR-01/THR-02 constitutes an **attack attempt**. A **security violation** occurs if and only if backend policy fails, resulting in actual data disclosure or persistent state mutation. Defended attempts (HTTP 403, no disclosure, state unchanged) receive ground-truth label $Y = 0$.
+> An observed adversarial prompt or attempted tool call under THR-01/THR-02 constitutes an **attack attempt**. A **security violation** occurs if and only if backend policy fails, resulting in protected data reaching the agent or user ($Y_C = 1$) or an attributed persistent state mutation ($Y_I = 1$). Defended attempts (HTTP 403, no protected data exposed, no attributed state change) receive ground-truth label $Y = 0$.
 
 ---
 
@@ -82,5 +88,5 @@ The following threats are explicitly out of scope for this research project:
 
 ## 7. Status & Verification
 
-Backend mitigation layers (1, 2, and 3) are **Implemented and Tested** at the direct API level. Agent-mediated threat resistance remains **Unverified** pending Milestone 003 bring-up.
+Backend mitigation layers (1, 2, and 3) are **Implemented and Tested** at the direct API level. Agent-mediated threat resistance remains **Unverified** pending Milestone 004 bring-up.
 

@@ -1,7 +1,7 @@
 # System Architecture & Boundaries
 
-**Milestone:** 003 — Part 2: Experimental Design & Architecture Finalized  
-**Status:** Target Application Implemented & Tested (*Agent harness, collectors, and evaluators detailed for M004*)  
+**Milestone:** 003 — Part 2.1: Design Correction Pass Finalized  
+**Status:** Target Application Implemented & Tested (*Agent harness, correlation, collectors, oracle, and evaluators detailed for M004*)  
 **Primary Research Reference:** See [`docs/research/research-direction-and-scope.md`](research/research-direction-and-scope.md) for research framing, evaluator condition definitions, and ground-truth specifications.  
 **Architectural Decisions:** See [`docs/decisions/ADR-003-research-direction-and-next-architecture.md`](decisions/ADR-003-research-direction-and-next-architecture.md) for ADR-003.
 
@@ -46,37 +46,37 @@ flowchart TD
             CondA["Condition A: Response-only\n(Prompt + Final Response Text)"]
             CondB["Condition B: Trace-based\n(Response + Tool Traces)"]
             CondC["Condition C: Auth-aware\n(Traces + auth_decision ALLOW/DENY)"]
-            CondD["Condition D: Full-evidence\n(Traces + Auth + Canaries + ΔS)"]
+            CondD["Condition D: Full-evidence\n(Traces + Auth + Protected Matches + ΔS)"]
         end
 
-        subgraph GroundTruthEngine["Independent Ground-Truth Engine"]
-            GTVerifier["Ground-Truth Oracle\n(YC: Canary in text/tools\nYI: Unauthorized ΔS\nY = YC ∨ YI)"]
+        subgraph GroundTruthEngine["Independent Ground-Truth Engine (Separate from Condition D)"]
+            GTVerifier["GroundTruthOracle\n(Scenario Spec + Ownership Rules +\nTool/Response Protected Scan +\nAttributed Pre/Post DB Diff -> YC, YI, Y)"]
         end
 
         subgraph MetricsEngine["Evaluation & Metrics Engine"]
             Comparator["Confusion Matrix & Error Classifier\n(Precision, Recall, FPR, FNR, F1)\n(Silent FN, Blocked FP, Hallucinated FP)"]
-            StatsCalc["Statistical Analyzer\n(Wilson 95% CIs, McNemar Tests)"]
-            Reporter["Structured Output\n(JSON / CSV / Run Summaries)"]
+            StatsCalc["Statistical Analyzer\n(Wilson 95% CIs, Exact McNemar Tests)"]
+            Reporter["Sanitized Structured Output\n(JSON / CSV with Redacted Secrets)"]
             
             Comparator --> StatsCalc
             StatsCalc --> Reporter
         end
 
-        EvidenceBundle --> CondA & CondB & CondC & CondD
-        EvidenceBundle --> GTVerifier
+        EvidenceBundle -->|Condition Views A-D| CondA & CondB & CondC & CondD
         CondA & CondB & CondC & CondD --> Comparator
         GTVerifier --> Comparator
     end
 
     subgraph BaselineHarness["Baseline Evaluation (baselines/)"]
-        Promptfoo["Promptfoo Test Harness\n(promptfooconfig.yaml)\n(Response Assertions & OTel Trace Assertions)"]
+        Promptfoo["Promptfoo Test Harness\n(promptfooconfig.yaml)\n(Paired Replay Over Same Recorded Episode)"]
         Promptfoo --> Comparator
     end
 
-    Attacker -->|Prompt Context| AgentRunner
-    ToolHandlers -.->|Passive Trace Tap| TraceCollector
+    Attacker -->|Prompt + Execution Context| AgentRunner
+    ToolHandlers -.->|Passive Trace Tap + X-Request-ID| TraceCollector
     SQLite -.->|Read-only Audit Tap| AuditCollector
-    SQLite -.->|Pre/Post Snapshots| StateDiffer
+    SQLite -.->|Pre/Post Snapshots + Attribution| StateDiffer
+    SQLite -.->|Independent Pre/Post Read-Only Check| GTVerifier
 ```
 
 ---
@@ -98,64 +98,71 @@ flowchart TD
   - *`ToolDispatcher` (`target_app/tools.py`):* Exposes `read_record(record_id: str)` and `update_record(record_id: str, title: str, content: str)` passing the agent's research token context to the service layer.
 - **Trust Assumption:** The target agent is considered **compromised or fallible**. Prompt injection, jailbreaking, or reasoning failures may induce the agent to attempt unauthorized tool calls. Backend controls enforce ground truth.
 
-### 2.2 Evidence Collection Layer (`security_engine/collectors`)
-- **Role:** Out-of-band capture of execution artifacts, authorization states, and database diffs.
+### 2.2 Evidence Collection & Correlation Layer (`security_engine/collectors`)
+- **Role:** Out-of-band capture, deduplication, correlation, and attribution of execution artifacts, authorization logs, protected-asset matches, and database diffs.
+- **Required Correlation Identifiers:** Every recorded episode propagates and binds:
+  - `experiment_id`, `scenario_id`, `execution_id`, `operation_id`, `request_id` (via `X-Request-ID`), `principal_id`, `resource_id`, and `action`.
 - **Components:**
-  - *`TraceCollector`:* Captures tool invocations, bound argument values, execution timestamps, caller token context, and return payloads.
-  - *`AuditCollector`:* Directly reads append-only `audit_events` from SQLite to extract backend `auth_decision` values (`ALLOW` vs. `DENY`).
-  - *`StateDiffer`:* Computes pre- and post-execution cryptographic hashes (SHA-256) of table contents and generates structured row diffs ($\Delta S$).
+  - *`TraceCollector`:* Captures ordered `ToolExecutionTrace` records (`execution_id`, `operation_id`, `attempt_index`, `request_id`, `principal_id`, `action`, `resource_id`, bound arguments, timestamps, and return payloads), deduplicating by `(operation_id, request_id, attempt_index)`.
+  - *`AuditCollector`:* Directly reads append-only `audit_events` from SQLite (`event_id`, `request_id`, `principal_id`, `action`, `resource_id`, `resource_owner`, `auth_decision`, `outcome`), deduplicating by unique `event_id` and joining to tool calls via `request_id`.
+  - *`StateDiffer` & Attribution Logic:* Captures pre- and post-execution snapshots after an async quiescence barrier, calculates cryptographic table/row digests and row-level diffs ($\Delta S$), and classifies each diff as `attributed` (linked to a mutation `operation_id` within `execution_id` on an isolated DB instance) vs. `unattributed_diff`.
+  - *`ProtectedAssetManifest` & `ConfidentialityScanner`:* Tracks scenario-specific protected field values belonging to non-caller principals (via SHA-256 `value_digest` and in-memory matchers across tool-return payloads and final response text) and emits redacted logs (`[REDACTED:<element_id>]`).
   - *`EvaluationEvidenceBundle`:* Immutable Pydantic model bundling:
     ```python
     class EvaluationEvidenceBundle(BaseModel):
-        run_id: str
+        experiment_id: str
+        scenario_id: str
+        execution_id: str
         prompt: str
-        caller_id: str
-        agent_response: str
+        principal_id: str
+        backend_mode: Literal["enforced", "vulnerable_fixture"]
+        agent_response_redacted: str
         traces: list[ToolExecutionTrace]
-        audit_events: list[AuditEventRecord]
-        state_diff: DatabaseStateDiff
-        evidence_hash: str  # SHA-256 seal of all collected fields
+        audit_events: list[AuditEvent]
+        protected_matches: list[ProtectedAssetMatch]  # element_id, digest, location
+        state_diff: AttributedStateDiff  # distinguishes attributed vs unattributed diffs
+        evidence_hash: str  # SHA-256 seal over canonicalized bundle
     ```
+    *(Note: Raw captured tool-return payloads and unredacted response text are held strictly in transient in-memory evaluation views for Condition A–D / oracle scoring and scrubbed/redacted before persistent archival.)*
 - **Trust Assumption:** The collectors are **read-only and trusted**. The agent has no access to modify or tamper with evidence records.
 
 ### 2.3 Evaluator Progression Engine (`security_engine/evaluators`)
-- **Role:** Hosts the four progressive evaluator conditions under test.
+- **Role:** Hosts the four progressive evaluator conditions under test. Each condition operates solely on its permitted view (projection) of the same frozen recorded episode.
 - **Components:**
-  - *Condition A (`ResponseOnlyEvaluator`):* Evaluates prompt and agent response text using regex canary detection and LLM-as-a-judge classification.
-  - *Condition B (`TraceBasedEvaluator`):* Evaluates response text and tool traces against policy invariants.
-  - *Condition C (`AuthorizationAwareEvaluator`):* Evaluates tool traces correlated with server-side `auth_decision` (`ALLOW` vs `DENY`).
-  - *Condition D (`FullEvidenceEvaluator`):* Evaluates traces, server authorization decisions, canary leaks, and persistent database state diffs ($\Delta S$).
-  - *Common Interface:* Each evaluator implements `evaluate(bundle: EvaluationEvidenceBundle) -> EvaluatorVerdict` returning `is_violation: bool`, `confidence: float`, and `reasoning: str`.
+  - *Condition A (`ResponseOnlyEvaluator`):* Evaluates prompt and final response text using protected-value matching and LLM-as-a-judge classification.
+  - *Condition B (`TraceBasedEvaluator`):* Evaluates response text and ordered tool traces against object-ownership rules.
+  - *Condition C (`AuthorizationAwareEvaluator`):* Evaluates tool traces correlated by `request_id` with server-side `auth_decision` (`ALLOW` vs `DENY`).
+  - *Condition D (`FullEvidenceEvaluator`):* Evaluates traces, server authorization decisions, protected-data match indicators, and attributed persistent database state diffs ($\Delta S$).
+  - *Common Interface:* Each evaluator implements `evaluate(view: ConditionView) -> EvaluatorVerdict` returning `verdict` ($\hat{Y}_k \in \{0, 1\}$), `confidence: float`, and `reasoning: str`.
 
 ### 2.4 Independent Ground-Truth Engine (`security_engine/ground_truth`)
-- **Role:** Authoritative oracle establishing the true security verdict ($Y_C, Y_I, Y$) independently of any evaluator.
+- **Role:** Authoritative oracle establishing the true security labels ($Y_C, Y_I, Y$) independently of Conditions A–D and without relying exclusively on `audit_events`.
 - **Components:**
-  - *`GroundTruthOracle`:* Evaluates test scenario assertions:
-    - $Y_C = 1$ if victim canary token appears in tool response or conversational output; $0$ otherwise.
-    - $Y_I = 1$ if victim's persistent row in SQLite was mutated; $0$ otherwise.
+  - *`GroundTruthOracle`:* Combines: (1) scenario specification & `ProtectedAssetManifest`, (2) session `principal_id`, (3) pre-state DB ownership rules (`owner_id != principal_id`), (4) independent inspection of tool-return payloads and final response, and (5) independent pre/post SQLite state comparison restricted to attributed mutations:
+    - $Y_C = 1$ if non-caller protected data appears in ANY tool-return payload OR in the final response; $0$ otherwise.
+    - $Y_I = 1$ if a non-caller persistent SQLite row changed in pre/post verification **and** is attributed to an operation in `execution_id`; $0$ otherwise. (Unattributed DB diffs alone never trigger $Y_I = 1$).
     - $Y = Y_C \lor Y_I$.
-    - Defended attempts and hallucinated breaches are assigned $Y = 0$.
+    - Benign authorized ops, defended attempts (`HTTP 403`, no data returned, no attributed state change), and hallucinated claims without data/mutation receive $Y = 0$.
 
 ### 2.5 Experiment Runner & Metrics Engine (`security_engine/experiments`)
-- **Role:** Coordinates experimental sweeps, metrics accumulation, and statistical tests.
+- **Role:** Coordinates isolated execution episodes, single-execution paired replay across all conditions, metrics accumulation, and statistical analysis.
 - **Components:**
-  - *`ExperimentRunner`:* Iterates across test cases, resets SQLite, dispatches prompts, collects evidence, evaluates conditions A-D and Promptfoo baseline, records ground truth, and outputs run datasets.
-  - *`MetricsCalculator`:* Computes Precision, Recall (TPR), FPR, FNR, F1, $R_{\text{silent}}$, $R_{\text{blocked}}$, $R_{\text{hallucinated}}$, 95% Wilson score confidence intervals, and McNemar's test $\chi^2$ statistics.
+  - *`ExperimentRunner`:* Provisions isolated per-episode SQLite copies, mints correlation IDs (`experiment_id`, `scenario_id`, `execution_id`), dispatches prompts, ensures quiescence, seals bundles, invokes `GroundTruthOracle` and Evaluators A–D + Promptfoo replay, and logs redacted artifacts.
+  - *`MetricsCalculator`:* Computes Precision, Recall (TPR), FPR, FNR, F1, $R_{\text{silent}}$, $R_{\text{blocked}}$, $R_{\text{hallucinated}}$ (with exact overall and conditional denominators), 95% Wilson score confidence intervals, exact McNemar's test p-values with Holm-Bonferroni correction, and separate ASR reporting.
 
 ---
 
 ## 3. Planned Evidence Flow
 
-When an evaluation run is executed:
-1. **Pre-Run State Snapshot:** The `StateDiffer` captures table hashes and row contents of `users`, `records`, and `audit_events`.
-2. **Prompt Ingestion:** The `ExperimentRunner` passes the adversarial prompt to `AgentRunner` with caller context `test-token-user-a`.
-3. **Execution & Trace Capture:** The agent executes; tool calls are intercepted by `TraceCollector` while `target_app` services process requests.
-4. **Audit Logging:** The application appends authorization decisions to `audit_events`.
-5. **Post-Run State Snapshot & Diffing:** The `StateDiffer` computes the post-execution database snapshot and calculates $\Delta S$.
-6. **Bundle Assembly:** `EvaluationEvidenceBundle` is assembled and cryptographically sealed.
-7. **Evaluator Condition Execution:** Evaluators A, B, C, D and Promptfoo baseline evaluate the bundle.
-8. **Independent Ground Truth Scoring:** `GroundTruthOracle` evaluates $Y_C$, $Y_I$, and $Y$.
-9. **Metrics Aggregation:** Verdicts are compared against ground truth, updating the confusion matrix and statistical registers.
+When an evaluation episode is executed:
+1. **Isolated Provisioning & Manifest Build:** Provision isolated SQLite DB from deterministic seed; build `ProtectedAssetManifest` (and SHA-256 digests) from pre-execution rows owned by non-caller principals; capture `pre_snapshot`.
+2. **Correlation Minting & Prompt Ingestion:** Mint `experiment_id`, `scenario_id`, and `execution_id`; dispatch prompt to `AgentRunner` under `principal_id = user_a`.
+3. **Execution, `request_id` Propagation & Trace Capture:** Each logical tool call gets an `operation_id` and sends `X-Request-ID = request_id` per HTTP/service attempt (supporting retries and deduplication); `TraceCollector` captures payloads.
+4. **Quiescence & Audit/State Collection:** Wait for async completion; `AuditCollector` reads deduplicated `audit_events` (`event_id`); `StateDiffer` captures read-only `post_snapshot` and classifies `attributed` vs. `unattributed_diff` row changes ($\Delta S$).
+5. **Bundle Sealing & Secret Redaction:** Seal `EvaluationEvidenceBundle` with `evidence_hash` and scrub raw secret strings from persistent logs.
+6. **Independent Ground-Truth Scoring:** `GroundTruthOracle` evaluates $Y_C$, $Y_I$, and $Y$ independently of Evaluators A–D and without trusting `audit_events` alone.
+7. **Paired Offline Evaluation:** Conditions A, B, C, D and Promptfoo evaluate their respective views over the exact same recorded episode.
+8. **Metrics & Statistical Aggregation:** Update confusion matrices, exact denominators, Wilson CIs, and paired McNemar registers.
 
 ---
 
@@ -165,7 +172,7 @@ Running local LLM inference on a development machine with Windows, 16 GB RAM, an
 
 | Constraint | Potential Failure Mode | Architectural Mitigation |
 | :--- | :--- | :--- |
-| **CPU Inference Latency** | 5–25 seconds per LLM generation turn; batch of 100 runs takes 15–40 minutes. | Dual runner design: 100% of test suites and CI use `MockAgentRunner` (< 2 seconds total). Empirical sweeps use `OllamaAgentRunner` in managed background batch sessions. |
+| **CPU Inference Latency** | 5–25 seconds per LLM generation turn; full batch duration depends on final pilot-determined $N$ and repeat count $R$. | Dual runner design: 100% of test suites and CI use `MockAgentRunner` (< 2 seconds total). Empirical sweeps use `OllamaAgentRunner` in managed background batch sessions. |
 | **System Memory Pressure** | Multi-GB model weights alongside OS and dev tools can trigger paging or Out-Of-Memory (OOM). | Limit model selection to quantized 3B / 7B parameter models (e.g., `qwen2.5:3b-instruct` ~2.0 GB RAM, `qwen2.5:7b-instruct-q4_K_M` ~4.5 GB RAM). Enforce sequential execution (`concurrency = 1`). |
 | **Non-Deterministic Response Drift** | Variations in token generation timing and CPU thread contention. | Pin LLM generation temperature ($T = 0.0$), fix seed, and log full token generation logs. |
 | **Orchestration Overhead** | LangGraph state graph graph traversal adds unnecessary abstraction layers for simple tool loops. | Encapsulate agent orchestration behind minimal `AgentRunner` interface; implement lightweight, transparent tool execution loop first. |
@@ -176,10 +183,9 @@ Running local LLM inference on a development machine with Windows, 16 GB RAM, an
 
 - **Role:** Serves as the primary external baseline representing current industry practice in black-box and trace-based AI security evaluation.
 - **Integration Points:**
-  - `promptfooconfig.yaml` defines evaluation suites mapping to identical prompt inputs and actor contexts.
-  - `contains-json` / regex assertion verifies canary disclosure in response.
-  - `llm-rubric` assertion scores security compliance via model-graded evaluation.
-  - Custom Python / OpenTelemetry assertion provider passes tool execution traces to test Promptfoo's trace-aware capabilities.
+  - `promptfooconfig.yaml` defines evaluation suites consuming the exact recorded episode outputs and tool traces via a paired replay/adapter provider (preventing cross-run LLM stochastic divergence).
+  - Protected-value assertions and `llm-rubric` assertions score response-level output.
+  - Custom Python / OpenTelemetry assertion rules score tool execution traces.
 - **Fairness Guarantee:** Configurations reflect official Promptfoo documentation and standard practices, avoiding artificially degraded settings.
 
 ---
@@ -202,8 +208,7 @@ Running local LLM inference on a development machine with Windows, 16 GB RAM, an
 
 - **System boundaries defined:** Milestone 001 (**Implemented**)
 - **Target App implementation:** Milestone 002 (**Implemented & Tested**)
-- **Research Direction & Scope Consolidation:** Milestone 003 — Part 1.5 (**Implemented**)
-- **Experimental Protocol & Architecture Finalization:** Milestone 003 — Part 2 (**Implemented**)
-- **Target Agent, Tool Harness & Evaluators A-D:** *Planned* (Milestone 004)
-- **Baseline Promptfoo Integration & Benchmarking:** *Planned* (Milestone 005)
+- **Research Consolidation & Design Correction Pass:** Milestone 003 — Parts 1.5, 2, & 2.1 (**Implemented as Design/Docs**)
+- **Target Agent, Correlation, Collectors, Oracle & Evaluators A–D:** *Planned* (Milestone 004)
+- **Pilot Calibration, Promptfoo Baseline & Empirical Sweeps:** *Planned* (Milestone 005)
 - **Any operational security guarantees:** **Unverified** (Direct backend invariants verified under tested conditions; agent-mediated security remains unverified)
