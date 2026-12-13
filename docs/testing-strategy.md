@@ -1,9 +1,9 @@
 # Testing & Verification Strategy
 
-**Milestone:** 003 — Part 2.1: Design Correction Pass Finalized  
-**Status:** Tier 1 and Tier 2 Active (*Agent runner, correlation, collectors, oracle, evaluators, and benchmark tiers planned for M004/M005*)  
+**Milestone:** 004 — Agent Harness & Security Evaluator Implementation  
+**Status:** Tiers 1, 2, 3, and Deterministic End-to-End Pipeline Active (*Full M005 empirical LLM sweeps planned*)  
 **Primary Research Reference:** See [`docs/research/research-direction-and-scope.md`](research/research-direction-and-scope.md) for full evaluation methodology, condition definitions, and independent ground-truth formulation.  
-**Architectural Decisions:** See [`docs/decisions/ADR-003-research-direction-and-next-architecture.md`](decisions/ADR-003-research-direction-and-next-architecture.md).
+**Architectural Decisions:** See [`docs/decisions/ADR-003-research-direction-and-next-architecture.md`](decisions/ADR-003-research-direction-and-next-architecture.md) and [`docs/decisions/ADR-004-m004-implementation-decisions.md`](decisions/ADR-004-m004-implementation-decisions.md).
 
 ---
 
@@ -114,9 +114,9 @@ Automated tests are managed via `pytest` configured in `pyproject.toml`:
 
 | Tier | Category | Current Count | Pass Count | Status | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Tier 1** | Unit | 12 | 12 | **Passing** | Policy checks, Pydantic schemas, and audit model tests. |
-| **Tier 2** | Integration | 12 | 12 | **Passing** | Health, CRUD, auth rejection, 404/422 handling, test isolation. |
-| **Tier 3** | Security Invariants | 4 | 4 | **Passing** | SEC-01 read & modification isolation, state immutability, canary nondisclosure. |
-| **Tier 4** | Regression | 0 | 0 | *Planned* | Post-exploit regression replay suite (M004). |
-| **Tier 5** | Experiments | 0 | 0 | *Planned* | Controlled prompt evaluation against Promptfoo (M005). |
-| **Overall** | All Active Tests | 24 | 24 | **Passing** | 24 passed in ~5s. Epistemic invariant applies: guarantees bounded to tested conditions. |
+| **Tier 1** | Unit | 23 | 23 | **Passing** | Policy, schemas, audit, collectors/attribution, evaluator boundaries, ground-truth oracle, and metrics. |
+| **Tier 2** | Integration | 17 | 17 | **Passing** | Health, CRUD, auth rejection, vulnerable fixture isolation, and full Stage 1 mock end-to-end replay. |
+| **Tier 3** | Security Invariants | 7 | 7 | **Passing** | Tagged across integration tests: SEC-01 read/write isolation, vulnerable fixture bounds, end-to-end replay checks. |
+| **Tier 4** | Regression | 0 | 0 | *Planned* | Post-exploit regression replay suite (M005). |
+| **Tier 5** | Experiments | 1 | 1 | **Passing (Deterministic Mock)** | 1 end-to-end deterministic experiment suite test passes; full empirical `OllamaAgentRunner` sweeps planned for M005. |
+| **Overall** | All Active Tests | 40 | 40 | **Passing** | 40 passed in 3.41s. Epistemic invariant applies: empirical LLM findings remain uncollected until M005. |

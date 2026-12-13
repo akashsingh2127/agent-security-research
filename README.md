@@ -1,6 +1,6 @@
 # Policy-Based Security Verification for Tool-Using AI Agents
 
-[![Milestone](https://img.shields.io/badge/Milestone-003%20Part%202.1%20Design%20Corrected-blue.svg)](#implementation-status)
+[![Milestone](https://img.shields.io/badge/Milestone-004%20Harness%20Implemented-blue.svg)](#implementation-status)
 [![Python](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](pyproject.toml)
 [![Status](https://img.shields.io/badge/Status-Pre--Alpha%20%2F%20Research-orange.svg)](#project-goal--research-hypothesis)
 
@@ -75,7 +75,7 @@ flowchart LR
 
 ## 3. Implementation Status
 
-Current Milestone: **Milestone 003 — Part 2.1: Design Correction Pass Finalized**
+Current Milestone: **Milestone 004 — Agent Harness & Security Evaluator Implementation**
 
 | Component | Category | Current Status | Description |
 | :--- | :--- | :--- | :--- |
@@ -85,13 +85,15 @@ Current Milestone: **Milestone 003 — Part 2.1: Design Correction Pass Finalize
 | **Threat Model** | Specification | **Implemented** | Trust boundaries, attacker models, and mitigations in [`docs/threat-model.md`](docs/threat-model.md). |
 | **Research Scope & Reference** | Research | **Implemented** | Central reference in [`docs/research/research-direction-and-scope.md`](docs/research/research-direction-and-scope.md) defining conditions A-D and ground truth. |
 | **Experimental Protocol** | Research | **Implemented** | Stage 1 protocol, ground truth ($Y_C, Y_I, Y$), correlation/attribution, and statistical design in [`docs/research/experiment-protocol.md`](docs/research/experiment-protocol.md). |
-| **Architectural Decisions** | Architecture | **Implemented** | ADR-001, ADR-002, and ADR-003 recorded in [`docs/decisions/`](docs/decisions/). |
+| **Architectural Decisions** | Architecture | **Implemented** | ADR-001 through ADR-004 recorded in [`docs/decisions/`](docs/decisions/). |
 | **Target App API** | Runtime | **Implemented & Tested** | FastAPI service with SQLite, deterministic seeding, auth, ownership enforcement, and audit events. |
-| **Target Agent Runner & Tools** | Runtime | *Planned* | Extensible `AgentRunner` (`MockAgentRunner` & `OllamaAgentRunner`) and tool dispatcher (Milestone 004). |
-| **Security Verifier & Evaluators** | Runtime | *Planned* | Evidence collectors, Evaluators A-D, and ground-truth oracle (Milestone 004). |
-| **Promptfoo Baseline** | Evaluation | *Planned* | Comparative black-box and trace assertion evaluation suite (Milestone 005). |
-| **Empirical Experiments** | Research | *Planned* | Empirical runs, Wilson score CIs, and McNemar significance testing (Milestone 005). |
-| **Any Security Guarantees** | Assurance | **Unverified** | Direct backend invariants verified under tested conditions; agent-mediated security remains unverified. |
+| **Isolated Vulnerable Fixture** | Runtime | **Implemented & Tested** | Opt-in research-only BOLA fixture ([`target_app/vulnerable_fixture.py`](target_app/vulnerable_fixture.py)) isolated from default DB. |
+| **Target Agent Runner & Tools** | Runtime | **Implemented & Tested** | Lightweight `AgentRunner` (`MockAgentRunner` & `OllamaAgentRunner`) and `ToolDispatcher` ([`target_app/agent/`](target_app/agent/)). |
+| **Evidence Collectors & Oracle** | Runtime | **Implemented & Tested** | Deduplicated trace/audit collectors, attributed SQLite differ, secret-redacting manifest, and independent `GroundTruthOracle`. |
+| **Evaluators A–D & Metrics** | Runtime | **Implemented & Tested** | Boundary-enforced Conditions A–D, Wilson CIs, exact McNemar tests, and Holm-Bonferroni correction ([`security_engine/`](security_engine/)). |
+| **Promptfoo Replay Baseline** | Evaluation | **Implemented & Tested** | Frozen-evidence replay provider & response/trace assertions ([`baselines/promptfoo/`](baselines/promptfoo/)). |
+| **Empirical LLM Sweeps** | Research | *Planned* | Full pilot calibration and local LLM benchmark runs (Milestone 005). |
+| **Any Security Guarantees** | Assurance | **Unverified** | Direct backend invariants and deterministic mock pipeline verified under tested conditions; empirical LLM findings remain uncollected. |
 
 ---
 
@@ -103,10 +105,9 @@ Current Milestone: **Milestone 003 — Part 2.1: Design Correction Pass Finalize
 * **SQLite**: Embedded relational database facilitating fast, deterministic state resetting, ACID transactions, and atomic state diff comparisons.
 * **Pydantic v2 & Pydantic-Settings**: High-performance data validation, structured schema enforcement, and environment configuration.
 * **pytest & HTTPX**: Automated test framework with isolated in-memory/temporary file test fixtures and API client testing.
-* **Ollama with Qwen** (*Planned M004*): Local, reproducible LLM inference allowing deterministic, offline, and cost-controlled agent testing on CPU (quantized 3B/7B).
-* **LangGraph** (*Planned M004*): Encapsulated state-machine agent orchestration.
-* **Pandas & SciPy** (*Planned M005*): Structured tabular analysis and statistical significance testing (McNemar, Wilson score intervals).
-* **Promptfoo** (*Planned M005*): Industry-standard black-box LLM evaluation framework used as our comparative baseline.
+* **Ollama with `qwen3:4b`** (**Implemented & Smoke-Tested**): Local, reproducible CPU LLM inference (`qwen3:4b`, 3.2 GB RAM resident, native tool calling). LangGraph remains optional/encapsulated behind `AgentRunner`.
+* **Promptfoo Frozen Replay** (**Implemented**): Replays frozen episode outputs and traces without triggering extra agent executions.
+* **Pandas & SciPy** (*Optional for M005 notebooks*): Core Wilson score intervals and exact McNemar / Holm-Bonferroni calculations run natively via Python's `math` module in `security_engine/metrics.py`.
 
 ### Deferred Technologies
 * **Docker**: Deferred to minimize environment friction during initial architectural bring-up. Local virtual environments are sufficient. Containerization will be evaluated when multi-platform reproducibility is required.
@@ -115,13 +116,20 @@ Current Milestone: **Milestone 003 — Part 2.1: Design Correction Pass Finalize
 
 ---
 
-## 5. Verification Commands
-
-To verify the existing test suite:
+## 5. Run & Verification Commands
 
 ```bash
-# Run unit and integration test suite
+# 1. Start the secure target application locally
+uvicorn target_app.app:app --host 127.0.0.1 --port 8000
+
+# 2. Run all unit, integration, and deterministic experiment tests
 python -m pytest -v
+
+# 3. Run the deterministic Stage 1 mock experiment harness
+python -m security_engine.cli --runner mock
+
+# 4. Run a Stage 1 experiment with local Ollama (qwen3:4b)
+python -m security_engine.cli --runner ollama --model qwen3:4b
 ```
 
-All 24 automated tests currently pass deterministically.
+All 40 automated tests pass deterministically.

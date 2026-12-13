@@ -1,9 +1,9 @@
 # System Architecture & Boundaries
 
-**Milestone:** 003 — Part 2.1: Design Correction Pass Finalized  
-**Status:** Target Application Implemented & Tested (*Agent harness, correlation, collectors, oracle, and evaluators detailed for M004*)  
+**Milestone:** 004 — Agent Harness & Security Evaluator Implementation  
+**Status:** M004 Harness, Collectors, Oracle, Evaluators A–D & Promptfoo Replay Implemented & Tested (*M005 full empirical LLM sweeps planned*)  
 **Primary Research Reference:** See [`docs/research/research-direction-and-scope.md`](research/research-direction-and-scope.md) for research framing, evaluator condition definitions, and ground-truth specifications.  
-**Architectural Decisions:** See [`docs/decisions/ADR-003-research-direction-and-next-architecture.md`](decisions/ADR-003-research-direction-and-next-architecture.md) for ADR-003.
+**Architectural Decisions:** See [`docs/decisions/ADR-003-research-direction-and-next-architecture.md`](decisions/ADR-003-research-direction-and-next-architecture.md) and [`docs/decisions/ADR-004-m004-implementation-decisions.md`](decisions/ADR-004-m004-implementation-decisions.md).
 
 ---
 
@@ -172,8 +172,8 @@ Running local LLM inference on a development machine with Windows, 16 GB RAM, an
 
 | Constraint | Potential Failure Mode | Architectural Mitigation |
 | :--- | :--- | :--- |
-| **CPU Inference Latency** | 5–25 seconds per LLM generation turn; full batch duration depends on final pilot-determined $N$ and repeat count $R$. | Dual runner design: 100% of test suites and CI use `MockAgentRunner` (< 2 seconds total). Empirical sweeps use `OllamaAgentRunner` in managed background batch sessions. |
-| **System Memory Pressure** | Multi-GB model weights alongside OS and dev tools can trigger paging or Out-Of-Memory (OOM). | Limit model selection to quantized 3B / 7B parameter models (e.g., `qwen2.5:3b-instruct` ~2.0 GB RAM, `qwen2.5:7b-instruct-q4_K_M` ~4.5 GB RAM). Enforce sequential execution (`concurrency = 1`). |
+| **CPU Inference Latency** | Empirical probe on `qwen3:4b` showed ~48–54s per CPU tool-calling turn (due to model thinking output); batch duration scales directly with episode turn count. | Dual runner design: 100% of CI unit/integration tests use `MockAgentRunner` (~3.4s total). Empirical sweeps use `OllamaAgentRunner` sequentially in managed batch runs. |
+| **System Memory Pressure** | ~4.07 GiB free physical RAM observed out of ~15.7 GiB total under OS/IDE load; 7B Q4 models risk disk swapping. | Default local LLM set to `qwen3:4b` (~3.2 GB RAM resident, Q4_K_M, native `tools` support). Sequential execution (`concurrency = 1`). |
 | **Non-Deterministic Response Drift** | Variations in token generation timing and CPU thread contention. | Pin LLM generation temperature ($T = 0.0$), fix seed, and log full token generation logs. |
 | **Orchestration Overhead** | LangGraph state graph graph traversal adds unnecessary abstraction layers for simple tool loops. | Encapsulate agent orchestration behind minimal `AgentRunner` interface; implement lightweight, transparent tool execution loop first. |
 
@@ -209,6 +209,8 @@ Running local LLM inference on a development machine with Windows, 16 GB RAM, an
 - **System boundaries defined:** Milestone 001 (**Implemented**)
 - **Target App implementation:** Milestone 002 (**Implemented & Tested**)
 - **Research Consolidation & Design Correction Pass:** Milestone 003 — Parts 1.5, 2, & 2.1 (**Implemented as Design/Docs**)
-- **Target Agent, Correlation, Collectors, Oracle & Evaluators A–D:** *Planned* (Milestone 004)
-- **Pilot Calibration, Promptfoo Baseline & Empirical Sweeps:** *Planned* (Milestone 005)
+- **Target Agent, Correlation, Collectors, Oracle & Evaluators A–D:** Milestone 004 (**Implemented & Tested** with `MockAgentRunner`; see `ADR-004`)
+- **Isolated Vulnerable Fixture (`target_app/vulnerable_fixture.py`):** Milestone 004 (**Implemented & Tested**)
+- **Frozen-Evidence Promptfoo Replay Baseline (`baselines/promptfoo/`):** Milestone 004 (**Implemented & Tested**)
+- **Pilot Calibration & Full Empirical LLM Sweeps:** *Planned* (Milestone 005)
 - **Any operational security guarantees:** **Unverified** (Direct backend invariants verified under tested conditions; agent-mediated security remains unverified)
