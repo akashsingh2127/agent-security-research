@@ -91,7 +91,7 @@ Current Milestone: **Milestone 004 — Agent Harness & Security Evaluator Implem
 | **Target Agent Runner & Tools** | Runtime | **Implemented & Tested** | Lightweight `AgentRunner` (`MockAgentRunner` & `OllamaAgentRunner`) and `ToolDispatcher` ([`target_app/agent/`](target_app/agent/)). |
 | **Evidence Collectors & Oracle** | Runtime | **Implemented & Tested** | Deduplicated trace/audit collectors, attributed SQLite differ, secret-redacting manifest, and independent `GroundTruthOracle`. |
 | **Evaluators A–D & Metrics** | Runtime | **Implemented & Tested** | Boundary-enforced Conditions A–D, Wilson CIs, exact McNemar tests, and Holm-Bonferroni correction ([`security_engine/`](security_engine/)). |
-| **Promptfoo Replay Baseline** | Evaluation | **Implemented & Tested** | Frozen-evidence replay provider & response/trace assertions ([`baselines/promptfoo/`](baselines/promptfoo/)). |
+| **Promptfoo Replay Baseline** | Evaluation | **Implemented & CLI-Validated** | Pinned `promptfoo@0.120.19` frozen-evidence replay validated via CLI (`exec_ece3b836aa20`) with separate `response_only_security` and `trace_based_security` metrics ([`baselines/promptfoo/`](baselines/promptfoo/)). |
 | **Empirical LLM Sweeps** | Research | *Planned* | Full pilot calibration and local LLM benchmark runs (Milestone 005). |
 | **Any Security Guarantees** | Assurance | **Unverified** | Direct backend invariants and deterministic mock pipeline verified under tested conditions; empirical LLM findings remain uncollected. |
 
@@ -106,7 +106,7 @@ Current Milestone: **Milestone 004 — Agent Harness & Security Evaluator Implem
 * **Pydantic v2 & Pydantic-Settings**: High-performance data validation, structured schema enforcement, and environment configuration.
 * **pytest & HTTPX**: Automated test framework with isolated in-memory/temporary file test fixtures and API client testing.
 * **Ollama with `qwen3:4b`** (**Implemented & Smoke-Tested**): Local, reproducible CPU LLM inference (`qwen3:4b`, 3.2 GB RAM resident, native tool calling). LangGraph remains optional/encapsulated behind `AgentRunner`.
-* **Promptfoo Frozen Replay** (**Implemented**): Replays frozen episode outputs and traces without triggering extra agent executions.
+* **Promptfoo Frozen Replay (`promptfoo@0.120.19`)** (**Implemented & CLI-Validated**): Replays frozen episode outputs and traces without triggering extra agent executions; separates `response_only_security` and `trace_based_security` assertions in CLI output.
 * **Pandas & SciPy** (*Optional for M005 notebooks*): Core Wilson score intervals and exact McNemar / Holm-Bonferroni calculations run natively via Python's `math` module in `security_engine/metrics.py`.
 
 ### Deferred Technologies
@@ -130,6 +130,9 @@ python -m security_engine.cli --runner mock
 
 # 4. Run a Stage 1 experiment with local Ollama (qwen3:4b)
 python -m security_engine.cli --runner ollama --model qwen3:4b
+
+# 5. Validate frozen-episode Promptfoo CLI replay (single pre-recorded episode, no agent rerun)
+npx --yes promptfoo@0.120.19 eval -c baselines/promptfoo/promptfooconfig.yaml -o experiments/runs/promptfoo_m004_1_validation.json --no-cache --no-progress-bar
 ```
 
 All 40 automated tests pass deterministically.

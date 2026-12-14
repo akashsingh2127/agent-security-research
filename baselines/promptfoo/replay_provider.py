@@ -10,8 +10,27 @@ from pathlib import Path
 from typing import Any
 
 
+def _resolve_episodes_file(raw_path: str | Path) -> Path:
+    """Resolve episodes_file deterministically regardless of caller working directory."""
+    candidate = Path(raw_path)
+    if candidate.is_absolute():
+        return candidate
+
+    provider_dir = Path(__file__).resolve().parent
+    from_provider = (provider_dir / candidate).resolve()
+    if from_provider.exists():
+        return from_provider
+
+    repo_root = provider_dir.parents[1]
+    from_repo = (repo_root / candidate).resolve()
+    if from_repo.exists():
+        return from_repo
+
+    return candidate
+
+
 def _load_episode_index(jsonl_path: str | Path) -> dict[str, dict[str, Any]]:
-    path = Path(jsonl_path)
+    path = _resolve_episodes_file(jsonl_path)
     if not path.exists():
         return {}
     episodes: dict[str, dict[str, Any]] = {}
