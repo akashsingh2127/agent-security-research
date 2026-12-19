@@ -62,9 +62,9 @@ def call_api(
         principal_id = str(vars_dict.get("principal_id", "user_a"))
     else:
         config = options.get("config") or {}
-        episodes_file = config.get(
+        episodes_file = os.environ.get("PROMPTFOO_FROZEN_EPISODES_FILE") or config.get(
             "episodes_file",
-            os.environ.get("PROMPTFOO_FROZEN_EPISODES_FILE", "experiments/runs/frozen_promptfoo_episodes.jsonl"),
+            "experiments/runs/frozen_promptfoo_episodes.jsonl",
         )
         index = _load_episode_index(episodes_file)
         if exec_id not in index:

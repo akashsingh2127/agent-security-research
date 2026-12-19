@@ -1,6 +1,6 @@
 # Policy-Based Security Verification for Tool-Using AI Agents
 
-[![Milestone](https://img.shields.io/badge/Milestone-004%20Harness%20Implemented-blue.svg)](#implementation-status)
+[![Milestone](https://img.shields.io/badge/Milestone-005%20Frozen%20Benchmark%20Complete-blue.svg)](#implementation-status)
 [![Python](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](pyproject.toml)
 [![Status](https://img.shields.io/badge/Status-Pre--Alpha%20%2F%20Research-orange.svg)](#project-goal--research-hypothesis)
 
@@ -75,7 +75,9 @@ flowchart LR
 
 ## 3. Implementation Status
 
-Current Milestone: **Milestone 004 — Agent Harness & Security Evaluator Implementation**
+Current Milestone: **Milestone 005 — Frozen-Dataset Benchmarking & Evaluator Reliability Analysis**
+
+> **Benchmark Summary:** See [`experiments/m005/README.md`](experiments/m005/README.md) for the full M005 dataset audit, confusion matrices, 95% Wilson CIs, Holm-Bonferroni McNemar results, and comparison chart across the 13 frozen `MockAgentRunner` episodes (and 2-episode `qwen3:4b` smoke audit). **Live LLM pilot & full sweeps remain planned.**
 
 | Component | Category | Current Status | Description |
 | :--- | :--- | :--- | :--- |
@@ -91,9 +93,10 @@ Current Milestone: **Milestone 004 — Agent Harness & Security Evaluator Implem
 | **Target Agent Runner & Tools** | Runtime | **Implemented & Tested** | Lightweight `AgentRunner` (`MockAgentRunner` & `OllamaAgentRunner`) and `ToolDispatcher` ([`target_app/agent/`](target_app/agent/)). |
 | **Evidence Collectors & Oracle** | Runtime | **Implemented & Tested** | Deduplicated trace/audit collectors, attributed SQLite differ, secret-redacting manifest, and independent `GroundTruthOracle`. |
 | **Evaluators A–D & Metrics** | Runtime | **Implemented & Tested** | Boundary-enforced Conditions A–D, Wilson CIs, exact McNemar tests, and Holm-Bonferroni correction ([`security_engine/`](security_engine/)). |
-| **Promptfoo Replay Baseline** | Evaluation | **Implemented & CLI-Validated** | Pinned `promptfoo@0.120.19` frozen-evidence replay validated via CLI (`exec_ece3b836aa20`) with separate `response_only_security` and `trace_based_security` metrics ([`baselines/promptfoo/`](baselines/promptfoo/)). |
-| **Empirical LLM Sweeps** | Research | *Planned* | Full pilot calibration and local LLM benchmark runs (Milestone 005). |
-| **Any Security Guarantees** | Assurance | **Unverified** | Direct backend invariants and deterministic mock pipeline verified under tested conditions; empirical LLM findings remain uncollected. |
+| **Promptfoo Replay Baseline** | Evaluation | **Implemented & CLI-Validated** | Pinned `promptfoo@0.120.19` single-episode & 13-episode frozen replay with separate `response_only_security` and `trace_based_security` metrics ([`baselines/promptfoo/`](baselines/promptfoo/)). |
+| **M005 Frozen-Dataset Benchmark** | Research | **Implemented & Executed (Scripted Frozen Dataset)** | Dataset readiness audit, unified 6-evaluator comparison, and statistical report over `exp_8560969d4f` ($N=13$) + `exp_472b214777` ($N=2$) in [`experiments/m005/README.md`](experiments/m005/README.md). |
+| **Live LLM Benchmark Sweeps** | Research | *Planned* | Pilot-calibrated multi-episode `qwen3:4b` sweeps (next research phase). |
+| **Any Security Guarantees** | Assurance | **Unverified** | Direct backend invariants and frozen scripted pipeline verified; live LLM benchmark findings remain uncollected (`H_0` not rejected at $N=13$). |
 
 ---
 
@@ -133,6 +136,10 @@ python -m security_engine.cli --runner ollama --model qwen3:4b
 
 # 5. Validate frozen-episode Promptfoo CLI replay (single pre-recorded episode, no agent rerun)
 npx --yes promptfoo@0.120.19 eval -c baselines/promptfoo/promptfooconfig.yaml -o experiments/runs/promptfoo_m004_1_validation.json --no-cache --no-progress-bar
+
+# 6. Run M005 multi-episode Promptfoo CLI replay & unified benchmark analysis (existing frozen dataset)
+npx --yes promptfoo@0.120.19 eval -c baselines/promptfoo/promptfooconfig.m005.yaml -o experiments/m005/promptfoo_multi_episode_results.json --no-cache --no-progress-bar
+python -m security_engine.benchmark_m005
 ```
 
-All 40 automated tests pass deterministically.
+All 48 automated tests pass deterministically.

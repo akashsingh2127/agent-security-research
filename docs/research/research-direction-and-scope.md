@@ -389,8 +389,8 @@ VERDICT     --------------------+-------------------
 | **Milestone 003 — Part 1** | Research Literature Review & Initial Gap Analysis | **Implemented** | Primary sources reviewed |
 | **Milestone 003 — Part 1.5** | Research Consolidation & Methodology Alignment | **Implemented** | Central reference document established |
 | **Milestone 003 — Part 2 & 2.1** | Experimental Design, Architecture & Correction Pass | **Implemented (Design/Docs)** | Consistency checked; 24 tests passing |
-| **Milestone 004** | Target Agent Runner, Evidence Collectors, Ground-Truth Oracle & Evaluators A–D | *Planned* | Not started |
-| **Milestone 005** | Pilot Calibration, Controlled Experiments & Promptfoo Baseline Benchmarking | *Planned* | Not started |
+| **Milestone 004 & 004.1** | Target Agent Runner, Collectors, Oracle, Evaluators A–D & Promptfoo CLI Validation | **Implemented & Tested** | Deterministic suite & single-episode Promptfoo CLI validated |
+| **Milestone 005** | Frozen-Dataset Audit, Multi-Episode Promptfoo CLI & Unified Evaluator Comparison | **Executed on Scripted Frozen Dataset ($N=13$)** | See [`experiments/m005/README.md`](../../experiments/m005/README.md); live LLM sweeps still pending |
 
 ---
 

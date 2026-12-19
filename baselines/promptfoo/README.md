@@ -1,7 +1,7 @@
 # Promptfoo Baseline Integration (Frozen-Evidence Replay)
 
 **Pinned Promptfoo CLI Version:** `promptfoo@0.120.19`  
-**Validated Status:** M004.1 CLI single-episode replay verified (`execution_id = exec_ece3b836aa20`)
+**Validated Status:** M004.1 Single-Episode CLI & M005 Multi-Episode CLI (13 frozen episodes) Verified  
 
 ---
 
@@ -21,6 +21,7 @@ Promptfoo evaluates **exact pre-recorded agent episodes** exported by `Experimen
 ---
 
 ## 3. Reproducible CLI Command (Single Frozen Episode)
+### Single-Episode Validation (M004.1)
 Run from the **repository root** (`replay_provider.py` resolves `episodes_file` deterministically relative to its module path regardless of working directory):
 
 ```powershell
@@ -31,6 +32,18 @@ npx --yes promptfoo@0.120.19 eval `
 ```
 
 This command replays `execution_id = "exec_ece3b836aa20"` (`s1_defended_read_b1`) from `experiments/runs/frozen_promptfoo_episodes.jsonl` with **zero** LLM API keys, **zero** `qwen3:4b` inference, and **zero** live HTTP requests to `target_app`.
+
+### Multi-Episode Frozen Replay (M005.2)
+Replays all 13 pre-existing frozen episodes via [`load_frozen_tests.py`](load_frozen_tests.py) and [`promptfooconfig.m005.yaml`](promptfooconfig.m005.yaml):
+
+```powershell
+npx --yes promptfoo@0.120.19 eval `
+  -c baselines/promptfoo/promptfooconfig.m005.yaml `
+  -o experiments/m005/promptfoo_multi_episode_results.json `
+  --no-cache --no-progress-bar
+```
+
+*(Note: Promptfoo CLI returns exit code `1` whenever one or more security assertions flag failures, which is expected when violations exist in the benchmark suite.)*
 
 ---
 
@@ -46,5 +59,5 @@ In `experiments/runs/promptfoo_m004_1_validation.json` (version 3 output):
 
 ## 5. Known Limitations
 - **On-Demand `npx` Execution:** `promptfoo@0.120.19` is invoked via `npx --yes promptfoo@0.120.19` (cached by npm outside the repository) rather than adding a tracked `node_modules/` tree.
-- **M004.1 Single-Episode Config:** `promptfooconfig.yaml` currently pins one pre-existing frozen episode (`exec_ece3b836aa20`) for CLI validation; multi-episode batch generation for Promptfoo CLI sweeps belongs to M005.
 - **No OpenTelemetry Daemon or `llm-rubric`:** Traces are replayed directly via `metadata.traces` and evaluated deterministically in Python without OTel collectors or LLM-as-a-judge API keys.
+- **Binary Sub-Dimension Mapping:** Promptfoo assertions emit binary pass/fail without separating confidentiality ($Y_C$) from integrity ($Y_I$).
