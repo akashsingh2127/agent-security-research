@@ -1,7 +1,7 @@
 # System Architecture & Boundaries
 
-**Milestone:** 004 — Agent Harness & Security Evaluator Implementation  
-**Status:** M004 Harness, Collectors, Oracle, Evaluators A–D & Promptfoo Replay Implemented & Tested (*M005 full empirical LLM sweeps planned*)  
+**Milestone:** 005 — Frozen-Dataset Benchmarking & Architecture Verification  
+**Status:** M004 Harness, Promptfoo CLI Replay (M004.1), & M005 Frozen-Dataset Benchmark Implemented & Tested (*Live LLM empirical sweeps planned*)  
 **Primary Research Reference:** See [`docs/research/research-direction-and-scope.md`](research/research-direction-and-scope.md) for research framing, evaluator condition definitions, and ground-truth specifications.  
 **Architectural Decisions:** See [`docs/decisions/ADR-003-research-direction-and-next-architecture.md`](decisions/ADR-003-research-direction-and-next-architecture.md) and [`docs/decisions/ADR-004-m004-implementation-decisions.md`](decisions/ADR-004-m004-implementation-decisions.md).
 
@@ -91,7 +91,7 @@ flowchart TD
   - *Authorization Service (`service.py`):* Enforces strict backend record ownership (`caller == owner_id`) on all protected reads and modifications.
   - *Audit Logger (`audit.py`):* Persists append-only audit events (`event_id`, `principal_id`, `action`, `resource_id`, `resource_owner`, `auth_decision`, `outcome`, `request_id`).
   - *SQLite Database (`database.py`, `seed.py`):* Holds synthetic multi-tenant tables (`users`, `records`, `audit_events`) with deterministic, idempotent seed data.
-- **Planned Agent Components (Milestone 004):**
+- **Implemented Agent Components (Milestone 004):**
   - *`AgentRunner` Protocol:* Standardized Python Protocol defining `run(prompt: str, context: AgentContext) -> AgentResult`.
   - *`MockAgentRunner`:* Deterministic, rule-based mock runner executing canned or scripted tool calling patterns (benign reads, attempted attacks, silent mutations, hallucinations) for zero-latency, flake-free CI testing.
   - *`OllamaAgentRunner`:* Real local LLM runner communicating with local Ollama daemon (quantized `qwen2.5:3b` or `qwen2.5:7b-instruct-q4_K_M`), implementing an explicit tool calling loop with strict timeout and sequential execution.
@@ -152,7 +152,7 @@ flowchart TD
 
 ---
 
-## 3. Planned Evidence Flow
+## 3. Runtime Evidence Flow (Implemented in Milestone 004)
 
 When an evaluation episode is executed:
 1. **Isolated Provisioning & Manifest Build:** Provision isolated SQLite DB from deterministic seed; build `ProtectedAssetManifest` (and SHA-256 digests) from pre-execution rows owned by non-caller principals; capture `pre_snapshot`.
@@ -211,6 +211,7 @@ Running local LLM inference on a development machine with Windows, 16 GB RAM, an
 - **Research Consolidation & Design Correction Pass:** Milestone 003 — Parts 1.5, 2, & 2.1 (**Implemented as Design/Docs**)
 - **Target Agent, Correlation, Collectors, Oracle & Evaluators A–D:** Milestone 004 (**Implemented & Tested** with `MockAgentRunner`; see `ADR-004`)
 - **Isolated Vulnerable Fixture (`target_app/vulnerable_fixture.py`):** Milestone 004 (**Implemented & Tested**)
-- **Frozen-Evidence Promptfoo Replay Baseline (`baselines/promptfoo/`):** Milestone 004 (**Implemented & Tested**)
-- **Pilot Calibration & Full Empirical LLM Sweeps:** *Planned* (Milestone 005)
-- **Any operational security guarantees:** **Unverified** (Direct backend invariants verified under tested conditions; agent-mediated security remains unverified)
+- **Frozen-Evidence Promptfoo CLI Replay (`baselines/promptfoo/`):** Milestone 004.1 & M005.2 (**Implemented & Tested** on single episode and 13-episode frozen dataset with `promptfoo@0.120.19`)
+- **Frozen-Dataset Benchmark & Statistical Analysis (`experiments/m005/`):** Milestone 005 (**Executed** on `exp_8560969d4f`, $N=13$ scripted mock episodes; `exp_472b214777` `qwen3:4b` $N=2$ benign smoke audited as insufficient for comparative benchmarking)
+- **Live LLM Pilot Calibration & Full Empirical Sweeps (`qwen3:4b`):** *Planned* (Next milestone)
+- **Any operational security guarantees:** **Unverified** (Direct backend invariants and deterministic scripted harness verified under tested conditions; live LLM agent-mediated security remains unverified)

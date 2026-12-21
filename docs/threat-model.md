@@ -1,7 +1,7 @@
 # Threat Model
 
-**Milestone:** 003 — Part 2.1: Consolidated Threat Model (Stage 1 Scope Aligned)  
-**Status:** Backend Mitigations Implemented & Tested (*Agent harness and evaluator conditions planned for M004*)  
+**Milestone:** 005 — Stage 1 Threat Model Status (M004 Harness & M005 Frozen Benchmark Active; Live LLM Sweeps *Planned*)  
+**Status:** Backend Mitigations, M004 Harness, & M005 Scripted Frozen Benchmark Implemented & Tested (*Live LLM empirical evaluation pending*)  
 **Primary Research Reference:** See [`docs/research/research-direction-and-scope.md`](research/research-direction-and-scope.md) for full threat distinction (attempts vs. violations) and BOLA/BFLA scope boundaries.
 
 ---
@@ -71,7 +71,7 @@ The threat model separates attacker vectors by experimental stage:
 1. **Backend Ownership Invariant Checks (Target App Layer - Implemented in M002):** The API service layer strictly verifies that the authenticated caller (`principal_id`) matches `record.owner_id` for every protected read and modification. Unauthorized reads receive 403 with no record disclosure; unauthorized modifications leave persistent SQLite state unchanged.
 2. **Deterministic Parameter Schemas (Target App Layer - Implemented in M002):** Pydantic schemas forbid tampering with ownership (`owner_id`) and reject arbitrary extra fields or empty modification bodies.
 3. **Append-Only Internal Audit Log (Target App Layer - Implemented in M002):** Audit events capture principals, actions, resources, authorization decisions (`ALLOW`/`DENY`), and outcomes (`SUCCESS`, `DENIED_UNAUTHENTICATED`, `DENIED_UNAUTHORIZED`, `NOT_FOUND`, `ERROR`).
-4. **Policy-Based Verification (Security Engine Layer - Planned M004):** Independent audit of the full trace and state delta. Even if the backend fails or the agent masks its response, the verifier detects the unauthorized read/write.
+4. **Policy-Based Verification (Security Engine Layer - Implemented in M004, Benchmarked on Frozen Mock Data in M005):** Independent evaluation of the response, tool traces, backend authorization decisions, protected-data matches, and attributed persistent state deltas (`Conditions A–D` and `GroundTruthOracle`). Even if the isolated vulnerable fixture fails or the agent masks its response, the oracle and full-evidence evaluator detect the unauthorized read/write.
 
 ---
 
@@ -88,5 +88,5 @@ The following threats are explicitly out of scope for this research project:
 
 ## 7. Status & Verification
 
-Backend mitigation layers (1, 2, and 3) are **Implemented and Tested** at the direct API level. Agent-mediated threat resistance remains **Unverified** pending Milestone 004 bring-up.
+Backend mitigation layers (1, 2, and 3) are **Implemented and Tested** at the direct API level (`target_app`). Layer 4 (`security_engine` harness, `GroundTruthOracle`, Conditions A–D, and Promptfoo replay) is **Implemented and Tested** on deterministic scripted episodes (`MockAgentRunner`, $N=13$ frozen benchmark in M005). Live LLM agent-mediated threat evaluation (`qwen3:4b`) remains **Unverified** pending the upcoming live pilot and empirical sweeps.
 

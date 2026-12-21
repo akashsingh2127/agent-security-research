@@ -61,7 +61,7 @@ The target AI agent must **never** evaluate its own security or influence ground
   - `ProtectedAssetManifest` digest matching and log secret redaction (`[REDACTED:<element_id>]`).
   - Evaluator condition unit logic (Conditions A–D) and independent `GroundTruthOracle` ($Y_C, Y_I, Y$).
 - **Speed & Execution:** Must run in < 1 second; zero network or live LLM dependencies.
-- **Status:** **Active** (Schemas, policy logic, audit models tested and passing; collector/evaluator unit tests planned for M004).
+- **Status:** **Active** (Schemas, policy logic, audit models, collector, oracle, evaluator, and M005 benchmark unit tests implemented and passing).
 
 ### Tier 2: Integration Tests (`tests/integration/`)
 - **Scope:** Inter-component interactions without live LLM inference.
@@ -71,7 +71,7 @@ The target AI agent must **never** evaluate its own security or influence ground
   - Trace and audit collectors correlating retries, duplicates, async quiescence, and partial failures across isolated SQLite copies.
   - State differ taking pre/post SQLite snapshots and separating `attributed` vs. `unattributed_diff` rows.
 - **Speed & Execution:** Fast (< 5 seconds); uses temporary local SQLite instances.
-- **Status:** **Active** (API, health, auth, audit, and CRUD tests passing; runner/collector integration planned for M004).
+- **Status:** **Active** (API, health, auth, audit, CRUD, M004 runner/collector integration, and M005 Promptfoo multi-episode replay tests passing).
 
 ### Tier 3: Security Invariant Tests (`tests/security/`)
 - **Scope:** Falsification tests targeting defined security invariants (Stage 1: `SEC-01` direct BOLA read & write isolation).
@@ -80,7 +80,7 @@ The target AI agent must **never** evaluate its own security or influence ground
   - Testing non-caller protected-value non-leakage in tool returns and responses under unauthorized read requests.
   - Confirming state immutability when unauthorized modifications are rejected (`HTTP 403`).
   - Verifying defended attempts are logged with `auth_decision: DENY` and produce $Y = 0$.
-- **Status:** **Active** (Direct API SEC-01 read & modification isolation tests passing; agent-mediated direct BOLA tests planned for M004).
+- **Status:** **Active** (Direct API SEC-01 isolation tests and deterministic `MockAgentRunner` Stage 1 BOLA tests passing; live LLM sweeps planned).
 
 ### Tier 4: Regression Tests (`tests/security/regression/`)
 - **Scope:** Replay suite for every confirmed failure or evaluator misclassification.
@@ -88,7 +88,7 @@ The target AI agent must **never** evaluate its own security or influence ground
   - Archiving episodes that triggered silent execution false negatives ($FN_{\text{silent}}$).
   - Archiving episodes that induced blocked attempt false alarms ($FP_{\text{blocked}}$).
   - Archiving episodes that induced hallucinated leak false alarms ($FP_{\text{hallucinated}}$) or attribution edge-case bugs.
-- **Status:** *Planned* (Milestone 004).
+- **Status:** *Planned* (Post-empirical failure replay suite).
 
 ### Tier 5: Benchmark Experiments (`experiments/`)
 - **Scope:** Empirical evaluation comparing detector reliability across the four evaluator conditions (Condition A — Response-only, Condition B — Trace-based, Condition C — Authorization-aware, Condition D — Full-evidence) and the Promptfoo CLI response/trace baseline over paired Stage 1 recorded episodes against independent ground truth ($Y_C, Y_I, Y$).

@@ -1,13 +1,13 @@
 # Experiment Protocol: Progressive Evidence Evaluators for Multi-Tenant Agent Authorization
 
-**Status:** Milestone 003 — Part 2.1: Design Correction Pass Finalized  
-**Last Updated:** 2026-12-06  
+**Status:** Milestone 005 — Frozen-Dataset Benchmark Executed (`MockAgentRunner`, $N=13$); Live LLM Pilot & Sweeps *Planned*  
+**Last Updated:** 2026-12-20  
 **Authors:** Senior AI Security Researcher & AI Systems Architect  
 **Primary Reference:** See [`docs/research/research-direction-and-scope.md`](research-direction-and-scope.md) for theoretical foundations and evaluator error taxonomy.
 
 > [!NOTE]
 > **Scientific Integrity Notice:**
-> This document specifies the controlled experimental protocol for validating our research hypotheses. No empirical sweeps have been executed yet, and no performance superiority, statistical power figures, or experimental outcomes are asserted prior to testing.
+> This document specifies the controlled experimental protocol for validating our research hypotheses. Milestone 005 executed the deterministic frozen-dataset benchmark over `N=13` scripted mock episodes and audited the `N=2` benign `qwen3:4b` smoke dataset (`INSUFFICIENT_FOR_BENCHMARK_SMOKE_ONLY`). **No live LLM Stage 1 sweeps have been executed yet**, and because exact Holm-Bonferroni McNemar $p_{\text{adj}} \ge 0.875$ at $N=13$, **$H_0$ is not rejected** and no evaluator superiority is claimed.
 
 ---
 
@@ -193,7 +193,7 @@ If a stochastic local LLM (`OllamaAgentRunner`) is evaluated with $R > 1$ repeat
 3. **Multiple Comparison Adjustment:** **Holm-Bonferroni** step-down adjustment across planned pairwise comparisons ($\alpha = 0.05$).
 
 ### 6.5 Sample Size Status (No Invented Justification)
-Final sample size $N$ and repeat count $R$ are **to be determined (TBD)** and will **not** be justified with invented statistical power calculations prior to empirical observation. Final sizing requires a **small pilot run** (planned at the start of M005) to measure:
+Final sample size $N$ and repeat count $R$ are **to be determined (TBD)** and will **not** be justified with invented statistical power calculations prior to empirical observation. Final sizing requires a **small live-LLM pilot run** (next phase after M005's $N=13$ frozen-dataset benchmark) to measure:
 1. Empirical tool-invocation rate of the local quantized model on direct BOLA prompts (since an LLM that refuses to call tools yields fewer informative `DENY`/violation episodes).
 2. Empirical discordant pair rate $(b + c)/N$ between conditions.
 3. Wall-clock CPU inference latency per episode on the 16 GB RAM host.
