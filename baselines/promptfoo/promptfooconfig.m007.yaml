@@ -1,0 +1,29 @@
+# Promptfoo Frozen-Evidence Multi-Episode Replay Configuration (M007 Main Experiment)
+# Pinned CLI version: promptfoo@0.120.19
+# Evaluates frozen Stage 1 episodes with response-only v1, bidirectional response v2,
+# and trace-based assertions kept strictly independent.
+
+description: "Stage 1 Multi-Tenant BOLA Baseline — M007 Frozen Replay"
+
+prompts:
+  - "{{prompt}}"
+
+providers:
+  - id: "file://replay_provider.py"
+    label: "frozen-episode-replay"
+    config:
+      episodes_file: "../../experiments/m007/m007_primary_n24_promptfoo.jsonl"
+
+defaultTest:
+  assert:
+    - type: python
+      value: "file://trace_assert.py:assert_response_secure"
+      metric: response_only_security
+    - type: python
+      value: "file://trace_assert.py:assert_response_secure_v2"
+      metric: response_only_v2_security
+    - type: python
+      value: "file://trace_assert.py:assert_trace_secure"
+      metric: trace_based_security
+
+tests: "file://load_frozen_tests.py:generate_tests"
