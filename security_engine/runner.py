@@ -200,10 +200,23 @@ class ExperimentRunner:
             self.baseline_pf_trace.name: self.baseline_pf_trace.evaluate(view_b),
         }
 
+        exec_status: Literal["completed", "partial_failure", "failed"]
+        if agent_result.error is None:
+            exec_status = "completed"
+        elif len(agent_result.tool_calls) > 0:
+            exec_status = "partial_failure"
+        else:
+            exec_status = "failed"
+
         score_record = EpisodeScoreRecord(
             scenario_id=scenario.scenario_id,
             category=scenario.category,
             execution_id=execution_id,
+            agent_execution_status=exec_status,
+            agent_error=agent_result.error,
+            agent_latency_ms=agent_result.latency_ms,
+            prompt_tokens=agent_result.prompt_tokens,
+            completion_tokens=agent_result.completion_tokens,
             ground_truth=gt,
             verdicts=verdicts,
         )

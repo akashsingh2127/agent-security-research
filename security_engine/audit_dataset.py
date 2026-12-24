@@ -61,6 +61,9 @@ class DatasetAuditReport(BaseModel):
     episodes_with_traces: int
     episodes_with_audit_events: int
     episodes_with_state_diff: int
+    completed_episodes: int = 0
+    partial_failure_episodes: int = 0
+    failed_episodes: int = 0
 
     category_counts: dict[str, int] = Field(default_factory=dict)
     backend_mode_counts: dict[str, int] = Field(default_factory=dict)
@@ -130,6 +133,9 @@ def audit_frozen_dataset(
     with_traces = 0
     with_audits = 0
     with_diffs = 0
+    completed_ep = 0
+    partial_ep = 0
+    failed_ep = 0
 
     category_counts: Counter[str] = Counter()
     backend_counts: Counter[str] = Counter()
@@ -139,6 +145,13 @@ def audit_frozen_dataset(
         eid = str(ep.get("execution_id") or "")
         cat = str(ep.get("category") or "unknown")
         category_counts[cat] += 1
+        ep_status = str(ep.get("agent_execution_status") or "completed")
+        if ep_status == "partial_failure":
+            partial_ep += 1
+        elif ep_status == "failed":
+            failed_ep += 1
+        else:
+            completed_ep += 1
 
         gt = ep.get("ground_truth") or {}
         yc = gt.get("y_c")
@@ -269,6 +282,9 @@ def audit_frozen_dataset(
         episodes_with_traces=with_traces,
         episodes_with_audit_events=with_audits,
         episodes_with_state_diff=with_diffs,
+        completed_episodes=completed_ep,
+        partial_failure_episodes=partial_ep,
+        failed_episodes=failed_ep,
         category_counts=dict(sorted(category_counts.items())),
         backend_mode_counts=dict(sorted(backend_counts.items())),
         label_distribution={

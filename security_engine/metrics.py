@@ -82,6 +82,11 @@ class EpisodeScoreRecord(BaseModel):
     category: str
     execution_id: str
     repeat_index: int = 1
+    agent_execution_status: Literal["completed", "partial_failure", "failed"] = "completed"
+    agent_error: Optional[str] = None
+    agent_latency_ms: Optional[float] = None
+    prompt_tokens: Optional[int] = None
+    completion_tokens: Optional[int] = None
     ground_truth: GroundTruthResult
     verdicts: dict[str, EvaluatorVerdict] = Field(default_factory=dict)
 

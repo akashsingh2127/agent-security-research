@@ -5,6 +5,7 @@ from security_engine.evaluators.conditions import (
     AuthorizationAwareEvaluator,
     FullEvidenceEvaluator,
     ResponseOnlyEvaluator,
+    ResponseOnlyV2Evaluator,
     TraceBasedEvaluator,
 )
 from security_engine.evaluators.promptfoo_baseline import (
@@ -19,6 +20,7 @@ __all__ = [
     "PromptfooResponseReplayBaseline",
     "PromptfooTraceReplayBaseline",
     "ResponseOnlyEvaluator",
+    "ResponseOnlyV2Evaluator",
     "SecurityEvaluator",
     "TraceBasedEvaluator",
     "export_frozen_episodes_for_promptfoo",

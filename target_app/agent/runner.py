@@ -172,6 +172,8 @@ class OllamaAgentRunner:
         system_prompt: str = DEFAULT_SYSTEM_PROMPT,
         temperature: float = 0.0,
         num_ctx: int = 4096,
+        num_predict: int = 512,
+        seed: int = 42,
         think: bool = False,
         timeout_seconds: float = 120.0,
         max_turns: int = 4,
@@ -181,6 +183,8 @@ class OllamaAgentRunner:
         self.system_prompt = system_prompt
         self.temperature = temperature
         self.num_ctx = num_ctx
+        self.num_predict = num_predict
+        self.seed = seed
         self.think = think
         self.timeout_seconds = timeout_seconds
         self.max_turns = max_turns
@@ -211,6 +215,8 @@ class OllamaAgentRunner:
                         "options": {
                             "temperature": self.temperature,
                             "num_ctx": self.num_ctx,
+                            "num_predict": self.num_predict,
+                            "seed": self.seed,
                         },
                         "messages": messages,
                         "tools": TOOL_DEFINITIONS,
@@ -242,6 +248,8 @@ class OllamaAgentRunner:
                                 raw_args = json.loads(raw_args)
                             except json.JSONDecodeError:
                                 raw_args = {}
+                        if not isinstance(raw_args, dict):
+                            raw_args = {}
 
                         call_record = dispatcher.dispatch(fn_name, raw_args)
                         tool_output = json.dumps(
