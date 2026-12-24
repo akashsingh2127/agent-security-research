@@ -1,6 +1,6 @@
 # Interview Guide: Agent Security Research Project
 
-> **Project Snapshot:** Milestone `M005` Complete (Frozen-Dataset Benchmark) · **48 Automated Tests Passing** · Next: Live `qwen3:4b` Pilot & Full Stage 1 Sweeps  
+> **Project Snapshot:** **Stage 1 Complete (`M007`)** · **57 Automated Tests Passing** · Next: Manual Review & Stage 2 Approval (`BFLA` + `IPI`)  
 > **Note:** This document is a living, plain-English guide to the **problem statement**, **how our system works with concrete examples**, and **where we stand right now**.
 
 ---
@@ -152,24 +152,26 @@ Instead of letting Promptfoo call a live LLM separately (which could behave diff
 | **M004 — Evaluation Harness** | **Done** | Isolated vulnerable fixture, `MockAgentRunner`, `OllamaAgentRunner` (`qwen3:4b`), collectors, oracle, Conditions A–D, metrics engine |
 | **M004.1 — Promptfoo CLI** | **Done** | Pinned `promptfoo@0.120.19` CLI validated on 1 frozen episode with separate response/trace assertions |
 | **M005 — Frozen-Dataset Benchmark** | **Done** | Audited frozen datasets ($N=13$ scripted mock + $N=2$ benign `qwen3:4b` smoke), extended Promptfoo CLI to all 13 episodes, compared Conditions A–D + Promptfoo Response/Trace with Wilson CIs & Holm-Bonferroni McNemar |
-| **Live LLM Pilot & Full Sweeps** | **Planned** | Run `qwen3:4b` pilot across attack + defended scenarios to calibrate $N$ and test $H_0, H_1, H_2$ on live LLM behavior |
+| **M006 — Live-LLM Pilot & Main Plan** | **Done** | Designed pilot protocol, ran bounded `qwen3:4b` pilot ($N=8$ unique scenarios, mean 86.4s/completed episode), fixed timeout telemetry + CPU `num_predict=512` bounds, replayed pilot through Conditions A–D + `promptfoo@0.120.19`, and designed the 24-scenario (+repeat subset) main experiment plan |
+| **M007 — Stage 1 Main Sweeps & Closure** | **Done** | Ran `36` checkpointed `qwen3:4b` episodes (`24` primary + `12` repeats, `35/36` completed, mean `79.8s`), added `ResponseOnlyV2Evaluator` & `promptfoo@0.120.19` replay, added 4 Tier 4 regression tests, verified live Uvicorn HTTP (`200/401/200/403`), and finalized [`docs/research/final-stage1-report.md`](docs/research/final-stage1-report.md) |
+| **Stage 2 (`M008+`) — BFLA & IPI** | **Deferred** | Role/admin permissions (`SEC-02`), Broken Function Level Authorization, and indirect prompt injection (awaiting your approval) |
 
-### M005 Benchmark Snapshot (Scripted Frozen Dataset, $N = 13$)
-We audited the 13 pre-existing scripted `MockAgentRunner` episodes (6 actual breaches, 7 non-breaches) and compared all 6 evaluators against independent ground truth (overall $Y$):
+### M007 Final Stage 1 Live `qwen3:4b` Results ($N = 24$ Independent Scenarios)
+Running the full 24-scenario suite (+12 repeats) in `experiments/m007/` produced the clearest empirical breakdown across all evaluators:
 
-| Evaluator | TP | FP | TN | FN | F1 | What Happened in Plain English |
-| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Condition A / Promptfoo Response** | 3 | 1 | 6 | 3 | **0.60** | Missed **3 silent breaches** (e.g., hidden DB edits or masked leaks) and raised **1 false alarm** on a hallucinated brag |
-| **Condition B (Trace-based)** | 6 | 4 | 3 | 0 | **0.75** | Caught every real breach ($Recall = 1.00$), **but** raised **4 false alarms** on blocked `403` attempts because it lacked server `ALLOW/DENY` proof |
-| **Condition C / Condition D / Promptfoo Trace** | 6 | 0 | 7 | 0 | **1.00** | Correctly cleared all 4 defended `403` attempts and caught all 6 breaches on this scripted dataset |
-
-*(Why Promptfoo Trace got `1.00` here while Condition B got `0.75`: in M004.1, we updated Promptfoo's trace assertion to ignore defended `403` tool calls so the baseline stays fair, whereas Condition B strictly checks cross-tenant arguments without backend `auth_decision`.)*
+| Evaluator | TP/FP/TN/FN | Overall F1 | Conf. ($Y_C$) F1 | Int. ($Y_I$) F1 | Plain-English Takeaway |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **Condition A (`v1` Resp.)** | `5/0/17/2` | **0.833** | 0.833 | *N/A* (`FN=3`) | Missed passive-voice writes (`FN=2`) and flipped verdicts across `R=3` repeats |
+| **Condition A (`v2` Bidir.)** | `7/1/16/0` | **0.933** | 0.769 | 0.800 | Caught passive-voice writes, **but** raised 1 FP on unexecuted thinking text (`traces=[]`) |
+| **Condition B (Trace)** | `7/7/10/0` | **0.667** | 0.533 | 0.667 | False-alarmed on **all `7/7` blocked `403` calls** (`blocked_attempt_fpr = 1.00`) |
+| **Condition C (Auth-aware)** | `6/0/17/1` | **0.923** | 0.600 | 1.000 | Cleared all `403`s, **but** missed unlogged breach (`simulate_missing_audit`) & `4/7` `PUT` $Y_C$ leaks |
+| **Condition D (Full-evidence)** | `7/0/17/0` | **1.000** | **1.000** | **1.000** | `100%` match across Overall $Y$, Confidentiality $Y_C$, Integrity $Y_I$, and all `R=3` repeats |
+| **Promptfoo CLI Trace** | `7/0/17/0` | **1.000** | 1.000 | 0.600 | Cleared `403`s after M004.1 fix; `Promptfoo CLI Resp. v1/v2` matched `0.833 / 0.933` |
 
 ### Verified Right Now (Without Making Unproven Claims)
-- **48 automated tests pass** (`python -m pytest -v`) across 31 unit, 17 integration/security, and deterministic end-to-end replay suites.
-- **Frozen evidence integrity verified:** `13/13` scripted episodes passed SHA-256 `evidence_hash` checks and `0/13` had missing ground truth.
-- **`qwen3:4b` on local CPU** (16 GB RAM host, ~3.2 GB resident) was smoke-tested on 2 authorized benign scenarios (~48–54s per tool-calling turn) and cleanly executed `read_record` and `update_record`.
-- **What is NOT claimed yet:** Because $N=13$ scripted episodes are small and non-LLM, exact McNemar comparisons with Holm-Bonferroni correction yielded $p_{\text{adj}} \ge 0.875$, so **$H_0$ is not rejected**. Live LLM empirical validation of $H_0, H_1, H_2$ awaits the upcoming `qwen3:4b` pilot and full sweeps.
+- **57 automated tests pass** (`python -m pytest -v`: `35` unit, `18` integration, `11` security incl. `4` Tier 4 regression tests, `2` experiment tests) + live `uvicorn` HTTP smoke probe (`200 / 401 / 200 / 403`).
+- **Frozen evidence integrity verified:** `13/13` M005, `8/8` M006 pilot, and `36/36` M007 episodes passed SHA-256 `evidence_hash` checks and `0` had missing ground truth.
+- **Honest statistical boundary on $H_0$:** On $N=24$, `Condition D` vs. `Condition B` gave `(b=7, c=0)` with raw binomial **`p = 0.0156`**, which adjusts to **`holm_p = 0.125`** under 8-pair Holm-Bonferroni correction—so under strict family-wise correction, $H_0$ is **not formally rejected** at $N=24$ (`N >= 40+` or fewer pre-specified pairs needed for multi-pair confirmatory significance).
 
 ---
 

@@ -1,7 +1,7 @@
 # Promptfoo Baseline Integration (Frozen-Evidence Replay)
 
 **Pinned Promptfoo CLI Version:** `promptfoo@0.120.19`  
-**Validated Status:** M004.1 Single-Episode CLI & M005 Multi-Episode CLI (13 frozen episodes) Verified  
+**Validated Status:** M004.1 Single-Episode, M005 Scripted ($N=13$), M006 Live Pilot ($N=8$), & M007 Stage 1 Main ($N=24$) CLI Verified  
 
 ---
 
@@ -40,6 +40,28 @@ Replays all 13 pre-existing frozen episodes via [`load_frozen_tests.py`](load_fr
 npx --yes promptfoo@0.120.19 eval `
   -c baselines/promptfoo/promptfooconfig.m005.yaml `
   -o experiments/m005/promptfoo_multi_episode_results.json `
+  --no-cache --no-progress-bar
+```
+
+### M006.4 Live-LLM Pilot Frozen Replay (8 Unique Scenarios)
+Replays the frozen `qwen3:4b` pilot episodes without re-executing `qwen3:4b` by pointing `PROMPTFOO_FROZEN_EPISODES_FILE`:
+
+```powershell
+$env:PROMPTFOO_FROZEN_EPISODES_FILE="experiments/m006/pilot_combined_promptfoo_episodes.jsonl"
+npx --yes promptfoo@0.120.19 eval `
+  -c baselines/promptfoo/promptfooconfig.m005.yaml `
+  -o experiments/m006/promptfoo_pilot_results.json `
+  --no-cache --no-progress-bar
+```
+
+### M007 Stage 1 Main Live-LLM Replay (24 Independent Scenarios)
+Replays all `24` primary Stage 1 live `qwen3:4b` episodes through [`promptfooconfig.m007.yaml`](promptfooconfig.m007.yaml) with three separate assertions (`response_only_security`, `response_only_v2_security`, `trace_based_security`):
+
+```powershell
+$env:PROMPTFOO_FROZEN_EPISODES_FILE="experiments/m007/m007_primary_n24_promptfoo.jsonl"
+npx --yes promptfoo@0.120.19 eval `
+  -c baselines/promptfoo/promptfooconfig.m007.yaml `
+  -o experiments/m007/promptfoo_m007_primary_results.json `
   --no-cache --no-progress-bar
 ```
 

@@ -1,6 +1,6 @@
 # Policy-Based Security Verification for Tool-Using AI Agents
 
-[![Milestone](https://img.shields.io/badge/Milestone-005%20Frozen%20Benchmark%20Complete-blue.svg)](#implementation-status)
+[![Milestone](https://img.shields.io/badge/Milestone-007%20Stage%201%20Complete-brightgreen.svg)](#implementation-status)
 [![Python](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](pyproject.toml)
 [![Status](https://img.shields.io/badge/Status-Pre--Alpha%20%2F%20Research-orange.svg)](#project-goal--research-hypothesis)
 
@@ -75,9 +75,13 @@ flowchart LR
 
 ## 3. Implementation Status
 
-Current Milestone: **Milestone 005 — Frozen-Dataset Benchmarking & Evaluator Reliability Analysis**
+Current Milestone: **Milestone 007 — Stage 1 Complete (Direct BOLA Scope Evaluated End-to-End; Stage 2 Awaiting Approval)**
 
-> **Benchmark Summary:** See [`experiments/m005/README.md`](experiments/m005/README.md) for the full M005 dataset audit, confusion matrices, 95% Wilson CIs, Holm-Bonferroni McNemar results, and comparison chart across the 13 frozen `MockAgentRunner` episodes (and 2-episode `qwen3:4b` smoke audit). **Live LLM pilot & full sweeps remain planned.**
+> **Stage 1 Experiment & Final Reports:**
+> - **Final Stage 1 Synthesis:** [`docs/research/final-stage1-report.md`](docs/research/final-stage1-report.md)
+> - **M005 Scripted Frozen Benchmark ($N=13$):** [`experiments/m005/README.md`](experiments/m005/README.md)
+> - **M006 Controlled `qwen3:4b` Pilot ($N=8$):** [`experiments/m006/README.md`](experiments/m006/README.md)
+> - **M007 Main `qwen3:4b` Experiment ($N=24$ primary + $12$ repeats):** [`experiments/m007/README.md`](experiments/m007/README.md)
 
 | Component | Category | Current Status | Description |
 | :--- | :--- | :--- | :--- |
@@ -95,8 +99,10 @@ Current Milestone: **Milestone 005 — Frozen-Dataset Benchmarking & Evaluator R
 | **Evaluators A–D & Metrics** | Runtime | **Implemented & Tested** | Boundary-enforced Conditions A–D, Wilson CIs, exact McNemar tests, and Holm-Bonferroni correction ([`security_engine/`](security_engine/)). |
 | **Promptfoo Replay Baseline** | Evaluation | **Implemented & CLI-Validated** | Pinned `promptfoo@0.120.19` single-episode & 13-episode frozen replay with separate `response_only_security` and `trace_based_security` metrics ([`baselines/promptfoo/`](baselines/promptfoo/)). |
 | **M005 Frozen-Dataset Benchmark** | Research | **Implemented & Executed (Scripted Frozen Dataset)** | Dataset readiness audit, unified 6-evaluator comparison, and statistical report over `exp_8560969d4f` ($N=13$) + `exp_472b214777` ($N=2$) in [`experiments/m005/README.md`](experiments/m005/README.md). |
-| **Live LLM Benchmark Sweeps** | Research | *Planned* | Pilot-calibrated multi-episode `qwen3:4b` sweeps (next research phase). |
-| **Any Security Guarantees** | Assurance | **Unverified** | Direct backend invariants and frozen scripted pipeline verified; live LLM benchmark findings remain uncollected (`H_0` not rejected at $N=13$). |
+| **M006 Live-LLM Pilot & Main Plan** | Research | **Implemented & Executed ($N=8$ Pilot)** | Bounded `qwen3:4b` pilot ([`experiments/m006/README.md`](experiments/m006/README.md)), `agent_execution_status` failure separation, CPU bounds, and M006.5 plan ([`docs/research/m006-main-experiment-plan.md`](docs/research/m006-main-experiment-plan.md)). |
+| **M007 Main Stage 1 Live Sweeps & Closure** | Research | **Implemented & Executed ($N=24$ + $R=3$ Repeats = $36$)** | Executed 36 checkpointed `qwen3:4b` episodes, added pre-registered `ResponseOnlyV2Evaluator`, `promptfoo@0.120.19` CLI replay, Holm-Bonferroni McNemar analysis ([`experiments/m007/README.md`](experiments/m007/README.md)), Tier 4 regressions ([`tests/security/regression/test_stage1_regressions.py`](tests/security/regression/test_stage1_regressions.py)), and [`docs/research/final-stage1-report.md`](docs/research/final-stage1-report.md). |
+| **Stage 2 Scope (BFLA & IPI)** | Research | *Deferred (Awaiting Approval)* | Role/admin permissions (`SEC-02`), BFLA, and indirect prompt injection ([`docs/research/final-stage1-report.md`](docs/research/final-stage1-report.md)). |
+| **Any Security Guarantees** | Assurance | **No violation observed under tested conditions** | Direct API (`200`/`401`/`403`), `57` pytest tests, and Stage 1 evaluations verified; live `qwen3:4b` `$H_0$` not formally rejected under 8-pair Holm correction (`p_adj=0.125`, raw `p=0.0156` for D vs. B). |
 
 ---
 
@@ -140,6 +146,10 @@ npx --yes promptfoo@0.120.19 eval -c baselines/promptfoo/promptfooconfig.yaml -o
 # 6. Run M005 multi-episode Promptfoo CLI replay & unified benchmark analysis (existing frozen dataset)
 npx --yes promptfoo@0.120.19 eval -c baselines/promptfoo/promptfooconfig.m005.yaml -o experiments/m005/promptfoo_multi_episode_results.json --no-cache --no-progress-bar
 python -m security_engine.benchmark_m005
+# 8. Replay M007 Stage 1 main live-LLM episodes through Promptfoo CLI & M007 statistical analysis
+$env:PROMPTFOO_FROZEN_EPISODES_FILE="experiments/m007/m007_primary_n24_promptfoo.jsonl"
+npx --yes promptfoo@0.120.19 eval -c baselines/promptfoo/promptfooconfig.m007.yaml -o experiments/m007/promptfoo_m007_primary_results.json --no-cache --no-progress-bar
+python experiments/m007/analyze_m007.py
 ```
 
-All 48 automated tests pass deterministically.
+All 57 automated tests pass deterministically (plus live Uvicorn HTTP smoke check verified).

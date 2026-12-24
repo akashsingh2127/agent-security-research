@@ -14,3 +14,6 @@ uvicorn>=0.30.0,<1.0.0
 # Testing and Development Harness
 pytest>=8.0.0,<10.0.0
 httpx>=0.27.0,<1.0.0
+
+# Experiment Analysis & Visualization
+matplotlib>=3.9.0,<4.0.0
