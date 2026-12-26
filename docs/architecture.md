@@ -1,7 +1,7 @@
 # System Architecture & Boundaries
 
-**Milestone:** 005 — Frozen-Dataset Benchmarking & Architecture Verification  
-**Status:** M004 Harness, Promptfoo CLI Replay (M004.1), & M005 Frozen-Dataset Benchmark Implemented & Tested (*Live LLM empirical sweeps planned*)  
+**Milestone:** 007 — Stage 1 Complete (Direct BOLA Scope Evaluated End-to-End)  
+**Status:** M004–M007 Stage 1 Implemented, Tested (`57` pytest tests + HTTP smoke), & Evaluated (*Stage 2 BFLA/IPI deferred*)  
 **Primary Research Reference:** See [`docs/research/research-direction-and-scope.md`](research/research-direction-and-scope.md) for research framing, evaluator condition definitions, and ground-truth specifications.  
 **Architectural Decisions:** See [`docs/decisions/ADR-003-research-direction-and-next-architecture.md`](decisions/ADR-003-research-direction-and-next-architecture.md) and [`docs/decisions/ADR-004-m004-implementation-decisions.md`](decisions/ADR-004-m004-implementation-decisions.md).
 
@@ -213,5 +213,7 @@ Running local LLM inference on a development machine with Windows, 16 GB RAM, an
 - **Isolated Vulnerable Fixture (`target_app/vulnerable_fixture.py`):** Milestone 004 (**Implemented & Tested**)
 - **Frozen-Evidence Promptfoo CLI Replay (`baselines/promptfoo/`):** Milestone 004.1 & M005.2 (**Implemented & Tested** on single episode and 13-episode frozen dataset with `promptfoo@0.120.19`)
 - **Frozen-Dataset Benchmark & Statistical Analysis (`experiments/m005/`):** Milestone 005 (**Executed** on `exp_8560969d4f`, $N=13$ scripted mock episodes; `exp_472b214777` `qwen3:4b` $N=2$ benign smoke audited as insufficient for comparative benchmarking)
-- **Live LLM Pilot Calibration & Full Empirical Sweeps (`qwen3:4b`):** *Planned* (Next milestone)
-- **Any operational security guarantees:** **Unverified** (Direct backend invariants and deterministic scripted harness verified under tested conditions; live LLM agent-mediated security remains unverified)
+- **Live-LLM Pilot, Harness Failure Separation & Main Plan (`experiments/m006/`):** Milestone 006 (**Executed** bounded `qwen3:4b` pilot $N=8$ unique scenarios, added `agent_execution_status` telemetry + `num_predict=512, seed=42` CPU guards + non-dict argument guard, replayed through Conditions A–D & `promptfoo@0.120.19`, and documented main `N=24` experiment plan in [`docs/research/m006-main-experiment-plan.md`](research/m006-main-experiment-plan.md))
+- **Main Stage 1 Controlled Live-LLM Empirical Sweeps (`experiments/m007/`):** Milestone 007 (**Executed** on `exp_m007_stage1_main`, `qwen3:4b`, $N=24$ primary + $12$ repeats = $36$; pre-registered `ResponseOnlyV2Evaluator`; `promptfoo@0.120.19` CLI replay; see [`docs/research/final-stage1-report.md`](research/final-stage1-report.md))
+- **Stage 2 Expansion (`BFLA`, `IPI`, Confused-Deputy):** *Deferred Pending Approval*
+- **Any operational security guarantees:** **No violation observed under tested conditions** (Direct API, deterministic mock harness, `57` pytest checks including Tier 4 regressions, and M007 Stage 1 sweeps verified; Stage 2 threats remain unverified)

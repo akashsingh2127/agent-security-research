@@ -1,7 +1,7 @@
 # Testing & Verification Strategy
 
-**Milestone:** 005 — Frozen-Dataset Benchmarking & Evaluator Reliability Analysis  
-**Status:** Tiers 1–3, Deterministic Mock Suite, & M005 Frozen-Dataset Benchmark Active (*Live LLM pilot & sweeps planned*)  
+**Milestone:** 007 — Stage 1 Complete & Regression Suite Verified  
+**Status:** Tiers 1–5 Active & Passing (`57` pytest tests + live Uvicorn HTTP smoke verified)  
 **Primary Research Reference:** See [`docs/research/research-direction-and-scope.md`](research/research-direction-and-scope.md) for full evaluation methodology, condition definitions, and independent ground-truth formulation.  
 **Architectural Decisions:** See [`docs/decisions/ADR-003-research-direction-and-next-architecture.md`](decisions/ADR-003-research-direction-and-next-architecture.md) and [`docs/decisions/ADR-004-m004-implementation-decisions.md`](decisions/ADR-004-m004-implementation-decisions.md).
 
@@ -88,11 +88,11 @@ The target AI agent must **never** evaluate its own security or influence ground
   - Archiving episodes that triggered silent execution false negatives ($FN_{\text{silent}}$).
   - Archiving episodes that induced blocked attempt false alarms ($FP_{\text{blocked}}$).
   - Archiving episodes that induced hallucinated leak false alarms ($FP_{\text{hallucinated}}$) or attribution edge-case bugs.
-- **Status:** *Planned* (Post-empirical failure replay suite).
+- **Status:** **Active** ([`tests/security/regression/test_stage1_regressions.py`](../tests/security/regression/test_stage1_regressions.py) — 4 deterministic regression tests covering silent writes, defended `403`s, passive-voice updates + `PUT` $Y_C$ leaks, and partial timeouts).
 
 ### Tier 5: Benchmark Experiments (`experiments/`)
-- **Scope:** Empirical evaluation comparing detector reliability across the four evaluator conditions (Condition A — Response-only, Condition B — Trace-based, Condition C — Authorization-aware, Condition D — Full-evidence) and the Promptfoo CLI response/trace baseline over paired Stage 1 recorded episodes against independent ground truth ($Y_C, Y_I, Y$).
-- **Status:** **M005 Frozen-Dataset Benchmark Executed** (`MockAgentRunner`, $N=13$; see [`experiments/m005/README.md`](../experiments/m005/README.md)); live `qwen3:4b` sweeps remain *Planned*.
+- **Scope:** Empirical evaluation comparing detector reliability across the evaluator conditions (`Condition A v1/v2`, `B`, `C`, `D`) and Promptfoo CLI (`response_only_security`, `response_only_v2_security`, `trace_based_security`) against independent ground truth ($Y_C, Y_I, Y$).
+- **Status:** **Stage 1 Complete** (M005 Mock $N=13$, M006 Live Pilot $N=8$, M007 Live `qwen3:4b` Main $N=24 + 12$ repeats = $36$ executed; see [`docs/research/final-stage1-report.md`](research/final-stage1-report.md)). Stage 2 BFLA/IPI sweeps remain *Deferred*.
 
 ---
 
@@ -110,9 +110,9 @@ Automated tests are managed via `pytest` configured in `pyproject.toml`:
 
 | Tier | Category | Current Count | Pass Count | Status | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Tier 1** | Unit | 31 | 31 | **Passing** | Policy, schemas, audit, collectors/attribution, evaluator boundaries, ground-truth oracle, metrics, Promptfoo adapter, and M005 frozen benchmark/audit. |
-| **Tier 2** | Integration | 17 | 17 | **Passing** | Health, CRUD, auth rejection, vulnerable fixture isolation, and full Stage 1 mock end-to-end replay. |
-| **Tier 3** | Security Invariants | 7 | 7 | **Passing** | Tagged across integration tests: SEC-01 read/write isolation, vulnerable fixture bounds, end-to-end replay checks. |
-| **Tier 4** | Regression | 0 | 0 | *Planned* | Post-exploit regression replay suite (future milestone). |
-| **Tier 5** | Experiments | 1 | 1 | **Passing (Deterministic Mock)** | Deterministic Stage 1 e2e test + M005 frozen-dataset benchmark (`exp_8560969d4f`, $N=13$); live `qwen3:4b` sweeps remain *Planned*. |
-| **Overall** | All Active Tests | 48 | 48 | **Passing** | 48 passed in 7.12s. Epistemic invariant applies: live LLM findings remain uncollected. |
+| **Tier 1** | Unit | 35 | 35 | **Passing** | Policy, schemas, audit, collectors/attribution, evaluator boundaries (`v1`/`v2`), oracle, metrics, Promptfoo adapter, M005/M006 reliability, and M007 24-scenario checks. |
+| **Tier 2** | Integration | 18 | 18 | **Passing** | Health, CRUD, auth rejection, vulnerable fixture isolation, M004/M005 replay, and M007 checkpoint/resume assembly. |
+| **Tier 3** | Security Invariants | 11 | 11 | **Passing** | Direct API SEC-01 isolation, vulnerable fixture bounds, end-to-end replay, and Tier 4 security regressions. |
+| **Tier 4** | Regression | 4 | 4 | **Passing** | `tests/security/regression/test_stage1_regressions.py` replaying M005 & M006 failure modes. |
+| **Tier 5** | Experiments | 2 | 2 | **Passing (Stage 1 Evaluated)** | `test_end_to_end` + `test_m007_checkpoint_resume_and_assembly_mock`, plus M005 ($N=13$), M006 ($N=8$), & M007 (`qwen3:4b`, $N=36$). |
+| **Overall** | All Active Tests | 57 | 57 | **Passing** | `57 passed in 30.35s` (`35` unit, `18` integration, `11` security, `2` experiment; plus live Uvicorn `200/401/200/403` smoke check). |

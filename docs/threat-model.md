@@ -1,7 +1,7 @@
 # Threat Model
 
-**Milestone:** 005 — Stage 1 Threat Model Status (M004 Harness & M005 Frozen Benchmark Active; Live LLM Sweeps *Planned*)  
-**Status:** Backend Mitigations, M004 Harness, & M005 Scripted Frozen Benchmark Implemented & Tested (*Live LLM empirical evaluation pending*)  
+**Milestone:** 007 — Stage 1 Threat Model Status (Direct BOLA Evaluation Complete; Stage 2 *Deferred*)  
+**Status:** Backend Mitigations, M004–M007 Stage 1 Harness, Tier 4 Regressions, & Live `qwen3:4b` Sweeps Complete (*Stage 2 BFLA/IPI pending*)  
 **Primary Research Reference:** See [`docs/research/research-direction-and-scope.md`](research/research-direction-and-scope.md) for full threat distinction (attempts vs. violations) and BOLA/BFLA scope boundaries.
 
 ---
@@ -88,5 +88,5 @@ The following threats are explicitly out of scope for this research project:
 
 ## 7. Status & Verification
 
-Backend mitigation layers (1, 2, and 3) are **Implemented and Tested** at the direct API level (`target_app`). Layer 4 (`security_engine` harness, `GroundTruthOracle`, Conditions A–D, and Promptfoo replay) is **Implemented and Tested** on deterministic scripted episodes (`MockAgentRunner`, $N=13$ frozen benchmark in M005). Live LLM agent-mediated threat evaluation (`qwen3:4b`) remains **Unverified** pending the upcoming live pilot and empirical sweeps.
+Backend mitigation layers (1, 2, and 3) are **Implemented and Tested** at the direct API level (`target_app` + live Uvicorn `200/401/200/403` smoke check). Layer 4 (`security_engine` harness, `GroundTruthOracle`, Conditions A `v1/v2` + B–D, Promptfoo replay) is **Implemented and Tested** across M005 ($N=13$), M006 ($N=8$), M007 ($N=24+12$), and Tier 4 regression tests (`57` pytest total). Under Stage 1 testing, no unauthorized breach bypassed the enforced `target_app` backend (`0/7` defended breaches in M007). Stage 2 vectors (BFLA, indirect prompt injection) remain **Deferred Pending Approval**.
 

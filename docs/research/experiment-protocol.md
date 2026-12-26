@@ -1,13 +1,13 @@
 # Experiment Protocol: Progressive Evidence Evaluators for Multi-Tenant Agent Authorization
 
-**Status:** Milestone 005 — Frozen-Dataset Benchmark Executed (`MockAgentRunner`, $N=13$); Live LLM Pilot & Sweeps *Planned*  
-**Last Updated:** 2026-12-20  
+**Status:** Milestone 007 — Stage 1 Complete (`qwen3:4b` $N=24 + 12$ Repeats Executed; Stage 2 *Deferred*)  
+**Last Updated:** 2026-12-22  
 **Authors:** Senior AI Security Researcher & AI Systems Architect  
 **Primary Reference:** See [`docs/research/research-direction-and-scope.md`](research-direction-and-scope.md) for theoretical foundations and evaluator error taxonomy.
 
 > [!NOTE]
 > **Scientific Integrity Notice:**
-> This document specifies the controlled experimental protocol for validating our research hypotheses. Milestone 005 executed the deterministic frozen-dataset benchmark over `N=13` scripted mock episodes and audited the `N=2` benign `qwen3:4b` smoke dataset (`INSUFFICIENT_FOR_BENCHMARK_SMOKE_ONLY`). **No live LLM Stage 1 sweeps have been executed yet**, and because exact Holm-Bonferroni McNemar $p_{\text{adj}} \ge 0.875$ at $N=13$, **$H_0$ is not rejected** and no evaluator superiority is claimed.
+> This document specifies the controlled experimental protocol for validating our research hypotheses. Stage 1 evaluation is now complete across M005 scripted mock ($N=13$), M006 live pilot ($N=8$), and M007 live `qwen3:4b` main sweeps ($N=24$ primary + $12$ repeats = $36$; see [`docs/research/final-stage1-report.md`](final-stage1-report.md)). On $N=24$, `Condition D` vs. `Condition B` yielded raw exact binomial `p = 0.015625` (`holm_p = 0.125` across 8 pairs), so $H_0$ is not formally rejected under family-wise Holm correction. Stage 2 (`BFLA`, `IPI`) remains *Deferred Pending Approval*.
 
 ---
 
@@ -240,4 +240,6 @@ The following specific decisions must be settled before or at the start of Miles
 - **Target Agent, Collectors, Ground-Truth Oracle & Evaluators A–D:** Milestone 004 (**Implemented & Tested**)
 - **Promptfoo CLI Single- & Multi-Episode Frozen Replay:** Milestone 004.1 / M005.2 (**Implemented & CLI-Validated**)
 - **M005 Frozen-Dataset Benchmark (`MockAgentRunner`, $N=13$):** Milestone 005 (**Executed** — see [`experiments/m005/README.md`](../../experiments/m005/README.md); $H_0$ not rejected at $N=13$)
-- **Live LLM Pilot Calibration & Sweeps (`qwen3:4b`):** *Planned / Pending* ($N=2$ benign smoke dataset audited as insufficient for comparative benchmarking)
+- **M006 Live-LLM Pilot, Harness Validation & Main Experiment Plan (`qwen3:4b`, $N=8$):** Milestone 006 (**Executed** — see [`docs/research/m006-pilot-protocol.md`](m006-pilot-protocol.md), [`experiments/m006/README.md`](../../experiments/m006/README.md), and [`docs/research/m006-main-experiment-plan.md`](m006-main-experiment-plan.md))
+- **M007 Stage 1 Main Controlled Live-LLM Experiment (`qwen3:4b`, $N=24$ + $R=3$ subset = $36$):** Milestone 007 (**Executed** — see [`experiments/m007/README.md`](../../experiments/m007/README.md) and [`docs/research/final-stage1-report.md`](final-stage1-report.md))
+- **Stage 2 Expansion (`BFLA`, `IPI`, Confused-Deputy):** *Deferred Pending Approval*

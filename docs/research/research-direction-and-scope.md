@@ -391,6 +391,8 @@ VERDICT     --------------------+-------------------
 | **Milestone 003 — Part 2 & 2.1** | Experimental Design, Architecture & Correction Pass | **Implemented (Design/Docs)** | Consistency checked; 24 tests passing |
 | **Milestone 004 & 004.1** | Target Agent Runner, Collectors, Oracle, Evaluators A–D & Promptfoo CLI Validation | **Implemented & Tested** | Deterministic suite & single-episode Promptfoo CLI validated |
 | **Milestone 005** | Frozen-Dataset Audit, Multi-Episode Promptfoo CLI & Unified Evaluator Comparison | **Executed on Scripted Frozen Dataset ($N=13$)** | See [`experiments/m005/README.md`](../../experiments/m005/README.md); live LLM sweeps still pending |
+| **Milestone 006** | Controlled `qwen3:4b` Live-LLM Pilot, Harness Validation & Main Experiment Plan | **Executed Pilot ($N=8$) & Main Plan Ready** | See [`experiments/m006/README.md`](../../experiments/m006/README.md) & [`m006-main-experiment-plan.md`](m006-main-experiment-plan.md) |
+| **Milestone 007** | Stage 1 Main `qwen3:4b` Experiment (`N=24 + 12` Repeats), Tier 4 Regressions & Closure | **Stage 1 Complete** | See [`experiments/m007/README.md`](../../experiments/m007/README.md) & [`final-stage1-report.md`](final-stage1-report.md); Stage 2 BFLA/IPI deferred pending approval |
 
 ---
 

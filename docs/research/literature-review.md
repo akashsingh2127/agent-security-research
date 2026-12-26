@@ -198,7 +198,8 @@ While software engineering tools use runtime verification and API testing tools 
    As codified in [`docs/research/research-direction-and-scope.md`](research-direction-and-scope.md), the research scope is strictly grounded in:
    - **Target Attack Class (Stage 1):** Strictly direct BOLA unauthorized reads and writes alongside benign and defended negative controls (BFLA, indirect prompt injection, and confused-deputy attacks are deferred to Stage 2).
    - **Evaluator Error Taxonomy:** Quantifying silent execution false negatives, hallucinated leak false positives, and blocked-attempt false positives as empirical measurements.
-   - **Empirical Baseline:** Rigorous paired comparison against Promptfoo's response-level and trace-level assertions on identical recorded executions.
+   - **Empirical Baseline:** Rigorous paired comparison against Promptfoo's response-level (`v1`/`v2`) and trace-level deterministic assertions on identical recorded executions (offline deterministic assertions chosen over paid external `llm-rubric` APIs for zero-cost reproducibility; see [`final-stage1-report.md`](final-stage1-report.md)).
+   - **Stage 1 Literature Closure Note (2026-12-22):** Stage 1 empirical findings across M005 (`N=13`), M006 (`N=8`), and M007 (`N=24+12`) confirm the practical relevance of measuring progressive authorization/state evidence while keeping the broader research-gap claim scoped cleanly to multi-tenant Stage 1 BOLA evaluation prior to Stage 2.
 
 ---
 
