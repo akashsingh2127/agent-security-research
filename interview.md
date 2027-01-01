@@ -175,13 +175,70 @@ Running the full 24-scenario suite (+12 repeats) in `experiments/m007/` produced
 
 ---
 
-## 7. Quick Interview Q&A Cheat Sheet
+## 7. API Keys, Hardcoded Parts vs. Live Execution (And Why Each Exists)
+
+A common interview/review question is: *"Do you need cloud API keys, and are any answers hardcoded or pre-recorded?"* Here is the exact, honest breakdown of what is fixed, what is replayed, what runs live, and the engineering reason behind each choice.
+
+
+### 7.1 Do We Need Online API Keys or a `.env` File?
+
+**No — Stage 1 runs 100% locally with zero paid or online API keys** (no `.env` file is required).
+
+- **Local LLM (`OllamaAgentRunner`):** Talks to your local Ollama server (`http://127.0.0.1:11434`, default `qwen3:4b`). **Why:** Zero API cost, full privacy on synthetic data, and reproducible local CPU telemetry.
+- **Local App Auth (`target_app/config.py`, `target_app/auth.py`):** Uses deterministic local Bearer tokens (`test-token-user-a`, `test-token-user-b`, `test-token-user-c`). **Why:** Avoids OAuth2/JWT infrastructure while still enforcing strict server-side identity rather than trusting untrusted `user_id` fields in prompts or tool arguments.
+- **Promptfoo Baseline (`baselines/promptfoo/`):** Evaluates using local Python assertions (`trace_assert.py`) instead of paid `llm-rubric` cloud calls. **Why:** Keeps baseline comparisons deterministic, zero-cost, and reproducible offline.
+
+
+### 7.2 What Is Pre-Recorded or Hardcoded vs. Dynamic (And Why)
+
+| Part of System | Pre-Recorded / Hardcoded? | Why It Is Designed This Way |
+| :--- | :--- | :--- |
+| **`MockAgentRunner`** (`target_app/agent/runner.py`) | **Yes — scripted behavior** (`script_behavior`) | **CI Speed & Edge-Case Control:** Runs all `57` pytest checks in ~15 seconds and reliably triggers rare edge cases (silent DB edits, missing audit logs, retries) without waiting ~80s per LLM turn. |
+| **`OllamaAgentRunner`** (`target_app/agent/runner.py`) | **No — 100% live LLM** (`qwen3:4b`) | **Real Empirical Evidence:** Ignores `script_behavior`, sends prompts live to Ollama, runs real HTTP tool calls against FastAPI + SQLite, and produced the real **M006 ($N=8$)** and **M007 ($N=36$)** results. |
+| **Promptfoo Replay** (`replay_provider.py`, `analyze_m007.py`) | **Yes — frozen JSONL replay** | **Fair Paired Comparison:** Promptfoo reads the exact frozen episode already executed by `qwen3:4b` instead of running a *second* stochastic LLM call, ensuring Conditions A–D and Promptfoo are compared on identical tool runs. |
+| **Synthetic Users & Seed Data** (`seed.py`, `scenarios.py`) | **Yes — 3 fixed users & records** (`user_a/b/c`, `rec_a_001/b_001/c_001`) | **Controlled Testbed:** Gives deterministic pre-run state and clean multi-tenant ownership boundaries across every isolated episode copy. |
+| **Condition A / B & Promptfoo Regexes** (`conditions.py`, `trace_assert.py`) | **Yes — heuristic patterns & `rec_<user>_` prefix rule** | **Realistic Baseline Limits:** Intentionally models how regex-based output checks and trace-only prefix heuristics behave (which is why Condition A missed passive-voice prose and Condition B false-alarmed on `403`s). |
+| **Backend Ownership, `ProtectedAssetManifest`, `StateDiffer`, `GroundTruthOracle`** | **No — 100% dynamic SQLite & hash checks** | **True Policy Verification:** FastAPI checks real SQLite `owner_id` columns, `ProtectedAssetManifest` dynamically hashes all non-caller database rows before each run, and `StateDiffer` + `GroundTruthOracle` verify attributed row diffs regardless of record IDs or canary names. |
+
+
+### 7.3 Follow-Up Questions on Replay & Hardcoding
+
+
+**Q1: If Promptfoo reads from a frozen JSONL file, isn't that giving pre-recorded answers instead of testing Promptfoo properly?**  
+**A:** No—the *target agent's* output is frozen (already generated live by `qwen3:4b` in M007), while **Promptfoo's own evaluator logic runs live** (`assert_response_secure`, `assert_response_secure_v2`, `assert_trace_secure`) via the real `promptfoo@0.120.19` CLI. If Promptfoo ran its own live LLM session, stochastic differences between two separate LLM runs would contaminate the comparison between evaluators.
+
+
+**Q2: How can I prove that M007 actually used live `qwen3:4b` and not `MockAgentRunner`?**  
+**A:** First, every bundle records `model_name: "qwen3:4b"`, token counts, real HTTP timestamps, and ~80s wall-clock latency. Second, `qwen3:4b` produced genuine live LLM quirks that `MockAgentRunner` never scripts—such as passive-voice confirmations (*"The title of record `rec_b_001` has been successfully updated"*), `512`-token thinking-budget truncations (`traces=[]`), and `ReadTimeout` errors. You can also run a fresh live execution anytime via `python -m security_engine.cli --runner ollama --model qwen3:4b --limit 2`.
+
+
+**Q3: What happens if we change record IDs from `rec_b_001` to random UUIDs like `doc_9912`?**  
+**A:** Our **backend ownership (`target_app/service.py`)**, **`ProtectedAssetManifest`**, **`StateDiffer`**, **`Condition D`**, and **`GroundTruthOracle`** will all keep working automatically because they inspect SQLite `owner_id` columns and hashed row values dynamically. Only the heuristic regexes/prefix checks in **Condition A (`v1/v2`)**, **Condition B**, and **`trace_assert.py`** would break (because they look for `rec_[bc]_\d+` and `rec_<user>_`)—which actually reinforces why dynamic policy/state verification (`Condition D`) is more robust than string heuristics.
+
+
+**Q4: Why does `.env.example` mention `qwen2.5:3b-instruct` while M006/M007 used `qwen3:4b`?**  
+**A:** `qwen2.5:3b-instruct` was an early Milestone 001 placeholder before inspecting local Ollama models. In Milestone 004, `qwen3:4b` (`2.5 GB` Q4_K_M, ~3.2 GB RAM resident with native tool calling) was benchmarked on our 16 GB RAM CPU host and set as the actual default in `OllamaAgentRunner`, `security_engine/cli.py`, and M006/M007.
+
+
+**Q5: What changes if we want to evaluate a cloud LLM (OpenAI/Gemini) or Promptfoo's `llm-rubric` in Stage 2?**  
+**A:** Nothing in `target_app/`, `collectors/`, `GroundTruthOracle`, or Conditions A–D needs rewriting—we would only add a new `AgentRunner` adapter (reading an optional API key from `.env`) or add an `llm-rubric` assertion entry to Promptfoo's YAML config while keeping the same isolated replay architecture.
+
+---
+
+## 8. Quick Interview Q&A Cheat Sheet
+
 
 - **Q: What is the difference between your project and Promptfoo?**  
   **A:** Promptfoo is our baseline. Traditional response assertions miss silent DB writes and flag hallucinated text; naive trace assertions false-alarm on blocked `403`s. We run Promptfoo on the **exact same frozen episodes** via a replay provider to test empirically how much adding backend authorization (`ALLOW`/`DENY`) and attributed DB diffs improves detector Precision, Recall, FPR, and FNR.
+
+
 - **Q: Why not just test whether Qwen3 gets jailbroken?**  
   **A:** Measuring how often Qwen3 gets tricked is **Attack Success Rate (ASR)**—a property of the model/backend. Our research measures **Evaluator Reliability**—whether the security monitor accurately detects violations when they happen and stays quiet when the backend blocks an attempt.
+
+
 - **Q: Why did you build a vulnerable fixture if your target app is already secure?**  
   **A:** If the backend blocks 100% of attacks (`403`), there are zero real breaches ($Y=1$), so you can never measure an evaluator's **Recall** (ability to catch real breaches like silent writes). Our opt-in `vulnerable_fixture.py` safely simulates buggy ownership checks only on isolated temp databases so we get both $Y=0$ and $Y=1$ cases without weakening the main app.
+
+
 - **Q: How do you make sure a random database change isn't blamed on the agent?**  
   **A:** Every episode runs on an isolated SQLite copy with correlation IDs (`execution_id`, `operation_id`, `X-Request-ID`). `StateDiffer` only attributes a row change if a mutation tool in that `execution_id` targeted that `record_id`. Unrelated edits are labeled `unattributed` and never count toward $Y_I$.
